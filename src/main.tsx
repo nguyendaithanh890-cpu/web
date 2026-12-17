@@ -24,8 +24,8 @@ import Scope from './scope/Scope'
 import Dashboard from './Dashboard'
 import { empty, type Lab } from './inventory/data'
 import Inventory from './inventory/Inventory'
-import {lazy,Suspense} from 'react'
-const Logic=lazy(()=>import('./logic/Logic'))
+import { lazy, Suspense } from 'react'
+const Logic = lazy(() => import('./logic/Logic'))
 import '@fontsource-variable/inter/index.css'
 import '@fontsource-variable/jetbrains-mono/index.css'
 import './style.css'
@@ -40,7 +40,7 @@ function SearchBox({ close }: { close: () => void }) {
         tools[k].name,
         (
           {
-            logic: "logic analyzer UART SPI I2C Web Serial",
+            logic: 'logic analyzer UART SPI I2C Web Serial',
             scope: 'oscilloscope',
             stock: 'inventory',
             calc: 'calculator',
@@ -295,7 +295,9 @@ function App({ initial, failed }: { initial: Lab; failed: boolean }) {
             ) : nav === 'home' ? (
               <Dashboard lab={lab} />
             ) : nav === 'logic' ? (
-              <Suspense fallback={<p>Đang tải…</p>}><Logic fav={fav} /></Suspense>
+              <Suspense fallback={<p>Đang tải…</p>}>
+                <Logic fav={fav} />
+              </Suspense>
             ) : (
               <Inventory {...{ lab, save, project, fav }} bom={page === 'bom'} />
             )}
@@ -305,7 +307,8 @@ function App({ initial, failed }: { initial: Lab; failed: boolean }) {
         {modal === 'help' && (
           <Modal title="Hướng dẫn phòng lab" close={() => show('')}>
             <p>
-              Máy hiện sóng dùng tín hiệu mô phỏng. Phân tích logic có thể mở tệp, phiên đo và nhận gói XAX v1 qua Web Serial. Chọn Thiết bị để mở cổng.
+              Máy hiện sóng dùng tín hiệu mô phỏng. Phân tích logic có thể mở tệp, phiên đo và nhận gói
+              XAX v1 qua Web Serial. Chọn Thiết bị để mở cổng.
             </p>
             <p>
               <b>Máy hiện sóng</b> · Chọn CH1 hoặc CH2 để đổi dạng sóng và thang điện áp. Công tắc ẩn

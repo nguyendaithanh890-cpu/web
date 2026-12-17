@@ -1,8 +1,8 @@
-import {protocols,hex,defaultConfig,type Protocol} from "./decode/types"
-import {uart} from "./decode/uart"
-import {spi} from "./decode/spi"
-import {i2c} from "./decode/i2c"
-export {protocols,hex,type Protocol}
+import { protocols, hex, defaultConfig, type Protocol } from './decode/types'
+import { uart } from './decode/uart'
+import { spi } from './decode/spi'
+import { i2c } from './decode/i2c'
+export { protocols, hex, type Protocol }
 export const pins = { UART: ['TX'], SPI: ['MOSI', 'SCK', 'CS'], I2C: ['SDA', 'SCL'] }
 export const rates = { UART: 115200 * 8, SPI: 1000000 * 8, I2C: 100000 * 8 }
 export function generate(proto: Protocol, bytes: number[]) {
@@ -45,13 +45,15 @@ export function generate(proto: Protocol, bytes: number[]) {
   return Uint8Array.from(samples)
 }
 // Compatibility API for M01 demo sources.
-export function decode(proto:Protocol,s:Uint8Array){
- const cfg=defaultConfig
- if(proto==='UART')return uart(s,rates.UART,cfg.uart)
- if(proto==='SPI')return spi(s,rates.SPI,cfg.spi)
- return i2c(s,cfg.i2c).filter(w=>!w.event)
+export function decode(proto: Protocol, s: Uint8Array) {
+  const cfg = defaultConfig
+  if (proto === 'UART') return uart(s, rates.UART, cfg.uart)
+  if (proto === 'SPI') return spi(s, rates.SPI, cfg.spi)
+  return i2c(s, cfg.i2c).filter((w) => !w.event)
 }
-export function edge(s:Uint8Array,ch:number,rising:boolean){
- const mask=1<<ch
- return s.findIndex((v,i)=>i>0&&Boolean(v&mask)===rising&&Boolean(s[i-1]&mask)!==rising)
+export function edge(s: Uint8Array, ch: number, rising: boolean) {
+  const mask = 1 << ch
+  return s.findIndex(
+    (v, i) => i > 0 && Boolean(v & mask) === rising && Boolean(s[i - 1] & mask) !== rising,
+  )
 }

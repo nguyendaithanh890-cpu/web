@@ -1,77 +1,178 @@
-import {createStore,delMany,get,keys,setMany} from 'idb-keyval'
-import {newId} from '../../inventory/data'
-import {capacity,check,sources,type Capture,type View,mib} from './model'
-import {initialTrigger,detector,type Trigger} from './trigger'
-import {crc} from './sr'
-import {defaultConfig,protocols,type Config} from '../decode/types'
-export type Settings={config:Config;trigger:Trigger;view:View;a:number;b:number;markers:number[];notes:string}
-export type Session={version:1;record:Capture;settings:Settings}
-export function fresh(record:Capture,config=defaultConfig):Session{
- const n=record.data.length
- return {version:1,record,settings:{config,trigger:initialTrigger,view:{start:0,span:n},a:Math.floor(n*.25),b:Math.floor(n*.75),markers:[],notes:''}}
+import { createStore, delMany, get, keys, setMany } from 'idb-keyval'
+import { newId } from '../../inventory/data'
+import { capacity, check, sources, type Capture, type View, mib } from './model'
+import { initialTrigger, detector, type Trigger } from './trigger'
+import { crc } from './sr'
+import { defaultConfig, protocols, type Config } from '../decode/types'
+export type Settings = {
+  config: Config
+  trigger: Trigger
+  view: View
+  a: number
+  b: number
+  markers: number[]
+  notes: string
 }
-function matchesSchema(actual:unknown,shape:unknown):boolean{
- if(shape===null)return actual===null
- if(typeof shape==='object')return !!actual&&typeof actual==='object'&&Object.entries(shape).every(([key,v])=>matchesSchema((actual as Record<string,unknown>)[key],v))
- return typeof shape===typeof actual&&(typeof actual!=='number'||Number.isFinite(actual))
+export type Session = { version: 1; record: Capture; settings: Settings }
+export function fresh(record: Capture, config = defaultConfig): Session {
+  const n = record.data.length
+  return {
+    version: 1,
+    record,
+    settings: {
+      config,
+      trigger: initialTrigger,
+      view: { start: 0, span: n },
+      a: Math.floor(n * 0.25),
+      b: Math.floor(n * 0.75),
+      markers: [],
+      notes: '',
+    },
+  }
 }
-export function validate(session:Session,limit=256){
- check(session.version===1,'Phiên bản XAX chưa hỗ trợ.')
- const {record:r,settings:s}=session
- const n=capacity(r.data.length,r.rate,limit)
- const bad='Cấu hình phiên bị hỏng.'
- check(sources.includes(r.source)&&typeof r.name==='string'&&r.name.length<=256&&Number.isFinite(r.created)&&typeof r.incomplete==='boolean'&&Number.isInteger(r.count)&&r.count>=1&&r.count<=8,bad)
- check(Array.isArray(r.lines)&&r.lines.length===8&&new Set(r.lines.map(c=>c.index)).size===8&&r.lines.every(c=>Number.isInteger(c.index)&&c.index>=0&&c.index<8&&typeof c.name==='string'&&c.name.length<=128&&typeof c.enabled==='boolean'&&typeof c.inverted==='boolean'&&/^#[\da-f]{6}$/i.test(c.color)),bad)
- check(matchesSchema(s,fresh(r).settings)&&protocols.includes(s.config.proto)&&s.notes.length<=10000&&Array.isArray(s.markers)&&s.markers.length<=128,bad)
- detector(s.trigger)
- check(Number.isSafeInteger(s.view.span)&&s.view.span>=1&&s.view.start+s.view.span<=n&&[s.a,s.b,s.view.start,...s.markers].every(v=>Number.isInteger(v)&&v>=0&&v<n),bad)
- return session
+function matchesSchema(actual: unknown, shape: unknown): boolean {
+  if (shape === null) return actual === null
+  if (typeof shape === 'object')
+    return (
+      !!actual &&
+      typeof actual === 'object' &&
+      Object.entries(shape).every(([key, v]) =>
+        matchesSchema((actual as Record<string, unknown>)[key], v),
+      )
+    )
+  return typeof shape === typeof actual && (typeof actual !== 'number' || Number.isFinite(actual))
 }
-export function serialize(session:Session,json=false){
- const {record,settings,version}=validate(session)
- const {data,...meta}=record
- const header={version,record:meta,settings,length:data.length,crc:crc(data)}
- if(json){
- check(data.length<=100000,'JSON tối đa 100.000 mẫu. Hãy dùng .xax.')
- return new Blob([JSON.stringify({...header,data:[...data]})],{type:'application/json'})
- }
- const head=new TextEncoder().encode(JSON.stringify(header))
- const prefix=new DataView(new ArrayBuffer(12))
- prefix.setUint32(0,0x58415831);prefix.setUint32(4,head.length);prefix.setUint32(8,crc(head))
- return new Blob([prefix.buffer,head,data as Uint8Array<ArrayBuffer>])
+export function validate(session: Session, limit = 256) {
+  check(session.version === 1, 'Phiên bản XAX chưa hỗ trợ.')
+  const { record: r, settings: s } = session
+  const n = capacity(r.data.length, r.rate, limit)
+  const bad = 'Cấu hình phiên bị hỏng.'
+  check(
+    sources.includes(r.source) &&
+      typeof r.name === 'string' &&
+      r.name.length <= 256 &&
+      Number.isFinite(r.created) &&
+      typeof r.incomplete === 'boolean' &&
+      Number.isInteger(r.count) &&
+      r.count >= 1 &&
+      r.count <= 8,
+    bad,
+  )
+  check(
+    Array.isArray(r.lines) &&
+      r.lines.length === 8 &&
+      new Set(r.lines.map((c) => c.index)).size === 8 &&
+      r.lines.every(
+        (c) =>
+          Number.isInteger(c.index) &&
+          c.index >= 0 &&
+          c.index < 8 &&
+          typeof c.name === 'string' &&
+          c.name.length <= 128 &&
+          typeof c.enabled === 'boolean' &&
+          typeof c.inverted === 'boolean' &&
+          /^#[\da-f]{6}$/i.test(c.color),
+      ),
+    bad,
+  )
+  check(
+    matchesSchema(s, fresh(r).settings) &&
+      protocols.includes(s.config.proto) &&
+      s.notes.length <= 10000 &&
+      Array.isArray(s.markers) &&
+      s.markers.length <= 128,
+    bad,
+  )
+  detector(s.trigger)
+  const { uart: u, spi: p, i2c: i } = s.config
+  check(
+    [u.tx, u.rx, p.miso, p.cs].every((n) => Number.isInteger(n) && n >= -1 && n < 8) &&
+      [p.sck, p.mosi, i.sda, i.scl].every((n) => Number.isInteger(n) && n >= 0 && n < 8),
+    bad,
+  )
+  check(r.lines.some((c) => c.enabled) && r.lines.every((c) => c.index < r.count || !c.enabled), bad)
+  check(
+    Number.isSafeInteger(s.view.span) &&
+      s.view.span >= 1 &&
+      s.view.start + s.view.span <= n &&
+      [s.a, s.b, s.view.start, ...s.markers].every((v) => Number.isInteger(v) && v >= 0 && v < n),
+    bad,
+  )
+  return session
 }
-export function deserialize(buffer:ArrayBuffer,json=false,limit=128):Session{
- const text=new TextDecoder('utf8',{fatal:true})
- let offset=0
- if(json)check(buffer.byteLength<=mib,'JSON quá lớn.')
- else{
- const v=new DataView(buffer)
- check(buffer.byteLength>=12&&v.getUint32(0)===0x58415831,'Thiếu XAX1.')
- offset=12+v.getUint32(4)
- check(offset<=buffer.byteLength&&offset<=256*1024&&crc(new Uint8Array(buffer,12,offset-12))===v.getUint32(8),'Sai header XAX.')
- }
- const h=JSON.parse(text.decode(json?buffer:new Uint8Array(buffer,12,offset-12)))
- check(h.version===1,'Phiên bản XAX chưa hỗ trợ.')
- capacity(h.length,h.record.rate,limit)
- if(json)check(Array.isArray(h.data)&&h.data.length<=100000&&h.data.every((n:number)=>Number.isInteger(n)&&n>=0&&n<=255),'Mẫu JSON không hợp lệ.')
- const data=json?Uint8Array.from(h.data as number[]):new Uint8Array(buffer,offset)
- check(data.length===h.length&&crc(data)===h.crc,'Dữ liệu XAX hỏng hoặc sai CRC.')
- return validate({version:1,record:{...h.record,id:newId(),data},settings:h.settings},limit)
+export function serialize(session: Session, json = false) {
+  const { record, settings, version } = validate(session)
+  const { data, ...meta } = record
+  const header = { version, record: meta, settings, length: data.length, crc: crc(data) }
+  if (json) {
+    check(data.length <= 100000, 'JSON tối đa 100.000 mẫu. Hãy dùng .xax.')
+    return new Blob([JSON.stringify({ ...header, data: [...data] })], { type: 'application/json' })
+  }
+  const head = new TextEncoder().encode(JSON.stringify(header))
+  const prefix = new DataView(new ArrayBuffer(12))
+  prefix.setUint32(0, 0x58415831)
+  prefix.setUint32(4, head.length)
+  prefix.setUint32(8, crc(head))
+  return new Blob([prefix.buffer, head, data as Uint8Array<ArrayBuffer>])
+}
+export function deserialize(buffer: ArrayBuffer, json = false, limit = 128): Session {
+  const text = new TextDecoder('utf8', { fatal: true })
+  let offset = 0
+  if (json) check(buffer.byteLength <= mib, 'JSON quá lớn.')
+  else {
+    const v = new DataView(buffer)
+    check(buffer.byteLength >= 12 && v.getUint32(0) === 0x58415831, 'Thiếu XAX1.')
+    offset = 12 + v.getUint32(4)
+    check(
+      offset <= buffer.byteLength &&
+        offset <= 256 * 1024 &&
+        crc(new Uint8Array(buffer, 12, offset - 12)) === v.getUint32(8),
+      'Sai header XAX.',
+    )
+  }
+  const h = JSON.parse(text.decode(json ? buffer : new Uint8Array(buffer, 12, offset - 12)))
+  check(h.version === 1, 'Phiên bản XAX chưa hỗ trợ.')
+  capacity(h.length, h.record.rate, limit)
+  if (json)
+    check(
+      Array.isArray(h.data) &&
+        h.data.length <= 100000 &&
+        h.data.every((n: number) => Number.isInteger(n) && n >= 0 && n <= 255),
+      'Mẫu JSON không hợp lệ.',
+    )
+  const data = json ? Uint8Array.from(h.data as number[]) : new Uint8Array(buffer, offset)
+  check(data.length === h.length && crc(data) === h.crc, 'Dữ liệu XAX hỏng hoặc sai CRC.')
+  return validate(
+    { version: 1, record: { ...h.record, id: newId(), data, replay: true }, settings: h.settings },
+    limit,
+  )
 }
 // Separate store, no upgrade transaction on the M01 database.
-const storeV1=createStore('xax-captures-v1','sessions')
-export type Summary=Pick<Capture,'id'|'name'|'created'|'source'|'rate'>&{bytes:number}
-export async function saveSession(session:Session){
- const {id,name,created,source,rate,data}=validate(session).record
- await setMany([['info:'+id,{id,name,created,source,rate,bytes:data.length}],['data:'+id,session]],storeV1)
+const storeV1 = createStore('xax-captures-v1', 'sessions')
+export type Summary = Pick<Capture, 'id' | 'name' | 'created' | 'source' | 'rate'> & { bytes: number }
+export async function saveSession(session: Session) {
+  const { id, name, created, source, rate, data } = validate(session).record
+  await setMany(
+    [
+      ['info:' + id, { id, name, created, source, rate, bytes: data.length }],
+      ['data:' + id, session],
+    ],
+    storeV1,
+  )
 }
-export async function sessions(){
- const store=storeV1
- return (await Promise.all((await keys<string>(store)).filter(k=>k.startsWith('info:')).map(k=>get<Summary>(k,store)))).filter((s):s is Summary=>!!s)
+export async function sessions() {
+  const store = storeV1
+  return (
+    await Promise.all(
+      (await keys<string>(store))
+        .filter((k) => k.startsWith('info:'))
+        .map((k) => get<Summary>(k, store)),
+    )
+  ).filter((s): s is Summary => !!s)
 }
-export async function loadSession(id:string){
- const s=await get<Session>('data:'+id,storeV1)
- check(s,'Phiên không còn tồn tại.')
- return validate(s)
+export async function loadSession(id: string) {
+  const s = await get<Session>('data:' + id, storeV1)
+  check(s, 'Phiên không còn tồn tại.')
+  return validate(s)
 }
-export const removeSession=(id:string)=>delMany(['data:'+id,'info:'+id],storeV1)
+export const removeSession = (id: string) => delMany(['data:' + id, 'info:' + id], storeV1)
