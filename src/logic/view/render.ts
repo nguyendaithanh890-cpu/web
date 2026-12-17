@@ -35,7 +35,7 @@ export function draw(ctx:CanvasRenderingContext2D,w:number,r:Capture,v:View,leve
  const tint=word.error?'#f07467':word.direction==='RX'?'#bc94ff':'#26bacf'
  ctx.fillStyle=tint+'35';ctx.fillRect(l,47,width-1,20)
  ctx.fillStyle=light?'#133242':tint
- if(width>22)ctx.fillText(word.event?word.info:'(width<36?'':'0x')+hex(word.value),l+width/2,57,width-4)
+ if(width>22)ctx.fillText(word.event?word.info:(width<36?'':'0x')+hex(word.value),l+width/2,57,width-4)
  }
  }
  lines.forEach((c,index)=>{

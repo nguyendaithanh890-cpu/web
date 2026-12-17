@@ -118,7 +118,9 @@ try {
   await button('Tạo tín hiệu').click()
   await text('0xA0 · Địa chỉ 0x50 · Ghi · ACK')
   await button('0x50 · ACK').click()
-  await text('4×')
+  // The former fixed 4× zoom clipped part of this 65-sample frame.
+  const viewport=await page.locator('.wavegrid canvas').evaluate(c=>({start:+c.dataset.start,span:+c.dataset.span}))
+  assert(viewport.span<184&&viewport.start<=96&&viewport.start+viewport.span>=161)
   await input('Cạnh').selectOption('fall')
   await page.locator('button').filter({ hasText: 'Tới ' }).click()
   await button('Xuất').click()
