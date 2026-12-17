@@ -11,7 +11,7 @@ export function detector(t:Trigger){
  const bit=1<<t.ch
  let mask=bit,value=t.kind==='low'?0:bit
  if(t.kind==='pattern'){
- mask=parseInt(t.pattern.replace(/1/g,'1').replace(/0/g,'1').replaceAll('X','0'),2)
+ mask=parseInt(t.pattern.replace(/0/g,'1').replaceAll('X','0'),2)
  value=parseInt(t.pattern.replaceAll('X','0'),2)
  }
  let last=-1,up=-1,next=0
@@ -44,7 +44,7 @@ export class Ring{
  private pre:number
  private stop=Infinity
  trigger=-1
- constructor(n:number,rate:number,private t:Trigger,private circular=false,limit=128,private invert=0){
+ constructor(n:number,rate:number,t:Trigger,private circular=false,limit=128,private invert=0){
  this.bytes=new Uint8Array(capacity(n,rate,limit));this.hit=detector(t)
  this.pre=Math.round((n-1)*t.pre/100)
  if(t.kind==='off'&&!circular)this.stop=n
