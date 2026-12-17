@@ -14,7 +14,7 @@ export function raw(bytes:Uint8Array,name:string,o:Options){
 export function csv(text:string,name:string,o:Options){
  check(text.length<=64*mib,'CSV tối đa 64 MiB.')
  let data=new Uint8Array(Math.min(o.limit*mib,Math.max(1024,Math.floor(text.length/2)+1)))
- let rate=o.rate,n=0,columns=0,ts=-1,index=-1,first=0,prev=0,width=0
+ let unit=o.unit,rate=o.rate,n=0,columns=0,ts=-1,index=-1,first=0,prev=0,width=0
  let names:string[]=[],map:number[]=[],labels:string[]=[]
  let lineNo=0,offset=0
  while(offset<text.length){
@@ -41,6 +41,12 @@ export function csv(text:string,name:string,o:Options){
  if(header)index=row.findIndex(x=>/^sample$/i.test(x))
  ts=o.time==='first'?0:o.time==='none'?-1:header?row.findIndex(x=>/^(time|timestamp|seconds|milliseconds|microseconds|nanoseconds)(\b|_)/i.test(x)):-1
  if(ts===index)index=-1
+ if(ts>=0&&header&&o.time==='auto'&&unit===1){
+ const suffix=row[ts].toLowerCase()
+ if(/milliseconds|_ms/.test(suffix))unit=1e-3
+ if(/microseconds|_us/.test(suffix))unit=1e-6
+ if(/nanoseconds|_ns/.test(suffix))unit=1e-9
+ }
  const ids=row.map((_,i)=>i).filter(i=>i!==ts&&i!==index)
  map=o.order?o.order.split(',').map(v=>Number(v)-1):ids
  check(map.length>=1&&map.length<=8&&new Set(map).size===map.length&&map.every(i=>ids.includes(i)),'Chọn 1–8 cột kênh khác nhau, đánh số từ 1.')
@@ -58,7 +64,7 @@ export function csv(text:string,name:string,o:Options){
  if(index>=0)check(row[index]!==''&&Number(row[index])===n,error+'sample index phải liên tiếp từ 0.')
  let target=n
  if(ts>=0){
- const stamp=Number(row[ts])*o.unit
+ const stamp=Number(row[ts])*unit
  check(row[ts]!==''&&Number.isFinite(stamp)&&(!n||stamp>prev),error+'timestamp trùng hoặc giảm.')
  if(!n)first=stamp
  else if(o.events){
@@ -81,6 +87,7 @@ export function csv(text:string,name:string,o:Options){
  return capture(data.slice(0,n),rate,name,'IMPORTED_FILE',names,names.length)
 }
 export async function parseFile(file:File,o:Options){
+ capacity(1,1,o.limit)
  const type=o.format==='auto'?file.name.split('.').at(-1)?.toLowerCase():o.format
  check(['sr','csv','bin','raw','xax','json'].includes(type||''),'Chọn định dạng tệp.')
  check(file.size>0&&file.size<=Math.min(257,o.limit+1)*mib,'Tệp rỗng hoặc vượt giới hạn.')

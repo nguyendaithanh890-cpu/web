@@ -23,7 +23,7 @@ function USB(){
  {info&&<code>{info.productName} · VID {hex(info.vendorId).padStart(4,'0')} · PID {hex(info.productId).padStart(4,'0')} · {info.configurations?.length} cấu hình</code>}
  <p>{note}</p></div>
 }
-type Live={ring?:Ring;rate?:number;parser:Parser;incomplete:boolean;count:number;limit:number;trigger:Trigger;circular:boolean}
+type Live={duration:boolean;ring?:Ring;rate?:number;parser:Parser;incomplete:boolean;count:number;limit:number;trigger:Trigger;circular:boolean}
 const defaults:PortOptions={baudRate:115200,dataBits:8,stopBits:1,parity:'none',flowControl:'none'}
 export function Devices({close,apply,trigger}:{close:()=>void;apply:(record:Capture)=>void;trigger:Trigger}){
  const [tab,choose]=useState('Serial')
@@ -74,7 +74,7 @@ export function Devices({close,apply,trigger}:{close:()=>void;apply:(record:Capt
  for(const packet of packets){
  if(!l.ring){
  l.rate=packet.rate
- const n=method==='Giây'?Math.round(l.count*packet.rate):l.count
+ const n=l.duration?Math.round(l.count*packet.rate):l.count
  l.ring=new Ring(n,packet.rate,l.trigger,l.circular,l.limit)
  }
  if(packet.gap||l.rate!==packet.rate){l.incomplete=true;finish('Mất gói hoặc đổi tốc độ. Đã dừng.');return}
@@ -113,7 +113,7 @@ export function Devices({close,apply,trigger}:{close:()=>void;apply:(record:Capt
  if(armed){finish('Đã dừng.');return}
  try{
  check(count>0&&limit>=1&&limit<=256,'Sai dung lượng.')
- live.current={count,limit,circular:method==='Vòng',parser:new Parser(),incomplete:false,trigger:useTrigger?trigger:{...trigger,kind:'off'}}
+ live.current={duration:method==='Giây',count,limit,circular:method==='Vòng',parser:new Parser(),incomplete:false,trigger:useTrigger?trigger:{...trigger,kind:'off'}}
  ready(undefined);arm(true);note('Chờ gói XAX v1…')
  }catch(e){note(errorText(e))}
  }}>{armed?'Dừng thu':'Thu mẫu XAX v1'}</button>

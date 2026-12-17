@@ -83,6 +83,7 @@ function Editor({ item, close, store }: { item: Part; close: () => void; store: 
 }
 function Stock({ lab, save, fav }: Props) {
   const [query, search] = useState('')
+  const [sort,order]=useState('')
   const [filter, select] = useState('all')
   const [edit, set] = useState<Part>()
   const [message, notify] = useState('')
@@ -94,6 +95,7 @@ function Stock({ lab, save, fav }: Props) {
       searchText([p.name, p.code, p.location].join(' ')).includes(searchText(query.trim())) &&
       (filter === 'all' || (filter === 'low' ? p.qty <= low : p.qty > low)),
   )
+  if(sort) visible.sort((a,b)=>sort==='name'?a.name.localeCompare(b.name,'vi'):a.qty-b.qty)
   const deps = projects.filter((p) => remove && p.items[remove.id])
   const [loading, busy] = useState(false)
   return (
@@ -150,7 +152,7 @@ function Stock({ lab, save, fav }: Props) {
             />
           </div>
           <div>
-            <select aria-label="Lọc kho" value={filter} onChange={(e) => select(e.target.value)}>
+            <select aria-label="Sắp xếp kho" value={sort} onChange={e=>order(e.target.value)}><option value="">Thứ tự nhập</option><option value="qty">Số lượng tăng</option><option value="name">Tên A–Z</option></select></div><div><select aria-label="Lọc kho"  value={filter} onChange={(e) => select(e.target.value)}>
               <option value="all">Tất cả ({parts.length})</option>
               <option value="low">Sắp hết (≤ {low})</option>
               <option value="ok">Còn nhiều (&gt; {low})</option>
