@@ -20,14 +20,19 @@ export function divider(v: number, r1: number, r2: number) {
   const max = Math.max(positive(r1), positive(r2))
   const ratio = r2 / max
   const divisor = r1 / max + ratio
-  return positive(ratio < 1e-300 ? ((v / max) * r2) / divisor : v * (ratio / divisor))
+  if (ratio >= 1e-300) return positive(v * (ratio / divisor))
+  // Avoid rounding a subnormal tap ratio to zero before scaling the voltage.
+  const scaled = v / max
+  return positive((Number.isFinite(scaled) ? scaled * r2 : (v * r2) / max) / divisor)
 }
 export function led(v: number, vf: number, i: number) {
   if (positive(v) <= positive(vf)) throw Error('Điện áp nguồn phải lớn hơn điện áp thuận LED.')
   return positive((v - vf) / positive(i))
 }
 export function rc(r: number, c: number) {
-  return positive(1 / (2 * Math.PI) / (positive(r) * positive(c)))
+  const tau = positive(r) * positive(c)
+  const factor = 1 / (2 * Math.PI)
+  return positive(Number.isFinite(tau) ? factor / tau : factor / r / c)
 }
 export function ohm(target: 'V' | 'I' | 'R', a: number, b: number) {
   positive(a)

@@ -59,3 +59,10 @@ it('decimal input, exponent, kV, display units and rejection of malformed values
   expect(format(999.99999, 'Hz')).toBe('1 kHz')
   expect(format(NaN, 'Hz')).toBe('—')
 })
+it('recovers a subnormal cutoff when the time constant exceeds MAX_VALUE', () => {
+  expect(rc(1e308, 2) * 1e308).toBeCloseTo(0.07957747154594767, 14)
+})
+it('avoids an overflowing voltage-to-resistance ratio at a subnormal divider tap', () => {
+  const tiny = Number.MIN_VALUE
+  expect(divider(1e308, 1e-8, tiny)).toBeCloseTo((1e308 * tiny) * 1e8, 19)
+})

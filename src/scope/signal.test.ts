@@ -26,3 +26,15 @@ it('zero amplitude stays at DC at low and high frequency', () => {
       expect(sample(c, -0.25 / frequency)).toBe(-10)
     }
 })
+it('matches reference phases with offset and gain, including negative time', () => {
+  const phases = [-0.25, 0, 0.25, 0.5, 0.75, 1]
+  for (const [shape, expected] of [
+    ['Sin', [-1, 0, 1, 0, -1, 0]],
+    ['Vuông', [-1, 1, 1, -1, -1, 1]],
+    ['Tam giác', [0, -1, 0, 1, 0, -1]],
+    ['PWM', [-1, 1, -1, -1, -1, 1]],
+  ] as const) {
+    const c = { ...defaults[0], shape, frequency: 1024, duty: 25, amplitude: 2, offset: 9 }
+    phases.forEach((p, i) => expect(sample(c, p / 1024)).toBeCloseTo(9 + 2 * expected[i], 12))
+  }
+})
