@@ -1,269 +1,327 @@
-import { useMemo, useState, useRef } from 'react'
-import { Download, ZoomIn, ZoomOut, Crosshair } from 'lucide-react'
-import { Title, download, type Favorite } from '../ui'
-import type { Frame } from '../sources'
-import { hex, generate, decode, edge, pins, rates, protocols, type Protocol } from './protocol'
+import { useRef, useState, useEffect } from 'react'
+import {
+  FolderOpen,
+  FileUp,
+  Download,
+  Usb,
+  PanelRight,
+  SlidersHorizontal,
+  ChevronLeft,
+  ChevronRight,
+  Crosshair,
+} from 'lucide-react'
+import { Modal, Title, type Favorite } from '../ui'
+import { type Capture, viewport, seconds, size, inversion } from './capture/model'
+import { fresh, type Session, type Settings } from './capture/session'
+import { protocols, type Word } from './decode/types'
+import { demo, demos, samples } from './demo'
+import { useAnalysis } from './view/useAnalysis'
+import { Waveform } from './view/Waveform'
+import { ChannelEditor, panels, Panel } from './view/Panels'
+import { Import, Rate } from './view/Import'
+import { Sessions } from './view/Sessions'
+import { Results, Export } from './view/Results'
+import { Devices } from './hardware/Devices'
+import { pageSize, modes } from './capture/trigger'
+import './logic.css'
 
-const lines = Array.from({ length: 8 }, (_, i) => i)
-const samples = { UART: '58 41 58 20 4C 41 42', SPI: '9F 00 1A B2 C3', I2C: 'A0 01 58 41 58' }
+const empty: Word[] = []
+function example(id: number) {
+  const { record, config } = demo(id)
+  return fresh(record, config)
+}
+const initial = example(0)
 export default function Logic({ fav }: { fav: Favorite }) {
-  const [proto, choose] = useState<Protocol>('UART')
-  const [bytes, apply] = useState(samples.UART)
-  const [draft, type] = useState(bytes)
-  const [zoom, scale] = useState(1)
-  const [start, pan] = useState(0)
-  const [channel, select] = useState(0)
-  const [rise, direction] = useState(true)
-  const capture = useMemo(
-    () =>
-      ({
-        kind: 'digital',
-        startSeconds: 0,
-        sampleRateHz: rates[proto],
-        masks: generate(
-          proto,
-          bytes
-            .trim()
-            .split(/\s+/)
-            .map((x) => parseInt(x, 16)),
-        ),
-      }) satisfies Frame,
-    [proto, bytes],
-  )
-  const data = capture.masks
-  const decoded = decode(proto, data)
-  const range = data.length / zoom
-  const at = edge(data, channel, rise)
-  const drag = useRef<{ x: number; from: number } | null>(null)
-  const time = (i: number) => ((i * 1e6) / capture.sampleRateHz).toFixed(2)
-  const limit = (n: number, w = range) => Math.max(0, Math.min(data.length - w, n))
-  const label = (i: number) => 'D' + i + ' ' + (pins[proto][i] ?? '')
-  const valid = /^([a-fA-F0-9]{2}\s+){0,31}[a-fA-F0-9]{2}$/.test(draft.trim())
-  function resize(z: number) {
-    scale(z)
-    pan(limit(start + range / 2 - data.length / z / 2, data.length / z))
+  const ref = useRef(initial.record)
+  const [s, set] = useState(initial.settings)
+  const [modal, show] = useState(''),
+    [tab, open] = useState(0)
+  const [edit, pick] = useState(0),
+    [channel, select] = useState(0),
+    [idle, setIdle] = useState(true)
+  const [row, height] = useState(42),
+    [hidden, hide] = useState(false)
+  const [index, jump] = useState(0)
+  const [logs, log] = useState(['Mô phỏng · Hello World'])
+  const [draft, type] = useState('48 65 6C 6C 6F 20 57 6F 72 6C 64')
+  const r = ref.current,
+    proto = s.config.proto,
+    n = r.data.length,
+    page = Math.floor(index / pageSize)
+  const { levels, result, error, busy } = useAnalysis(r, s, page, channel, idle)
+  const hits = result?.hits,
+    hit = hits?.items[index % pageSize] ?? -1
+  const session: Session = { version: 1, record: r, settings: s }
+  function close() {
+    show('')
   }
-  function exportData() {
-    const rows = Array.from(data, (mask, i) =>
-      [i, i / capture.sampleRateHz, ...lines.map((ch) => (mask >> ch) & 1)].join(','),
-    )
-    download(
-      proto + '.csv',
-      new Blob([['sample,time_s,' + lines.map(label).join(','), ...rows].join('\r\n')], {
-        type: 'text/csv',
-      }),
-    )
+  function patch(fields: Partial<Settings>) {
+    set((old) => ({ ...old, ...fields }))
+    if (fields.trigger) jump(0)
   }
-  return (
+  function replace(next: Session, replay = false) {
+    pending.current = false
+    ref.current = { ...next.record, replay: replay || next.record.replay }
+    set(next.settings)
+    select(0)
+    jump(0)
+    open(0)
+    close()
+    type(samples[next.settings.config.proto])
+    log((old) => [
+      new Date().toLocaleTimeString() + ' · ' + next.record.source + ' · ' + next.record.name,
+      ...old.slice(0, 49),
+    ])
+  }
+  function focus(w: Word) {
+    const span = Math.min(
+      Math.max(w.end - w.at + 2, Math.floor(n / 4)),
+      Math.max(10, (w.end - w.at) * 4),
+    )
+    patch({ view: viewport(n, (w.at + w.end - span) / 2, span) })
+  }
+  const pending = useRef(false)
+  useEffect(() => {
+    if (pending.current && !busy && hit >= 0) {
+      pending.current = false
+      set((old) => {
+        const span = Math.min(old.view.span, Math.max(100, n / 2))
+        return { ...old, view: viewport(n, hit - (span * old.trigger.pre) / 100, span) }
+      })
+    }
+  }, [hit, busy, n])
+  function goto(i: number) {
+    pending.current = Math.floor(i / pageSize) !== page
+    jump(i)
+    const pos = hits?.items[i - page * pageSize]
+    if (pos !== undefined) {
+      const span = Math.min(s.view.span, Math.max(100, n / 2))
+      patch({ view: viewport(n, pos - (span * s.trigger.pre) / 100, span) })
+    }
+  }
+  function detail(id: number) {
+    pick(id)
+    show('channel')
+  }
+  const sim = r.source === 'SIMULATION'
+  const missing = Object.values(
+    proto === 'UART'
+      ? { tx: s.config.uart.tx, rx: s.config.uart.rx }
+      : proto === 'SPI'
+        ? { a: s.config.spi.mosi, b: s.config.spi.miso, c: s.config.spi.cs, d: s.config.spi.sck }
+        : s.config.i2c,
+  ).some((v) => v >= r.count)
+  const warning = error || (missing ? 'Chọn lại kênh giải mã có trong bản ghi.' : result?.warning)
+  const words = missing ? empty : result?.words || empty
+  const panel = (
     <>
-      <Title tool="logic" fav={fav} simulation>
-        <button onClick={exportData}>
-          <Download />
-          Xuất CSV
-        </button>
-      </Title>
-      <div className="grid gap-5">
-        <section className="panel pad grid gap-5">
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="segments">
-              {protocols.map((p) => (
-                <button
-                  className={proto === p ? 'selected' : ''}
-                  key={p}
-                  onClick={() => {
-                    choose(p)
-                    type(samples[p])
-                    apply(samples[p])
-                    scale(1)
-                    pan(0)
-                  }}
-                >
-                  {p}
-                </button>
-              ))}
-            </div>
-            <span className="text-sm">
-              {
-                {
-                  UART: '115200 baud · 8N1',
-                  SPI: '1 MHz · Mode 0 · MSB',
-                  I2C: '100 kHz · Byte đầu chứa địa chỉ và R/W',
-                }[proto]
-              }
-            </span>
-          </div>
-          <form
-            className="flex gap-3 items-end flex-wrap"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (valid) {
-                apply(draft)
-                pan(0)
-                scale(1)
-              }
-            }}
-          >
-            <label className="flex-1 min-w-44">
-              Dữ liệu HEX (1–32 byte)
-              <input value={draft} onChange={(e) => type(e.target.value)} />
-            </label>
-            <button disabled={!valid} className="primary">
-              Tạo tín hiệu
-            </button>
-          </form>
-          {!valid && (
-            <p className="danger">Nhập từng cặp ký tự 0–9, A–F, cách nhau bằng khoảng trắng.</p>
-          )}
-          <div className="flex gap-2 flex-wrap items-center">
-            <Crosshair size={17} className="gold" />
-            <span>Trigger</span>
-            <div>
-              <select
-                aria-label="Kênh trigger"
-                value={channel}
-                onChange={(e) => select(+e.target.value)}
-              >
-                {lines.map((i) => (
-                  <option key={i} value={i}>
-                    {label(i)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <select aria-label="Cạnh" value={+rise} onChange={(e) => direction(!!+e.target.value)}>
-                <option value={1}>Cạnh lên</option>
-                <option value={0}>Cạnh xuống</option>
-              </select>
-            </div>
-            {at === -1 ? (
-              <span className="gold">Không tìm thấy cạnh</span>
-            ) : (
+      <div className="ins-tabs">
+        {panels.map((v, i) => (
+          <button key={i} className={tab === i ? 'selected' : ''} onClick={() => open(i)}>
+            {v}
+          </button>
+        ))}
+      </div>
+      <div className="ins-body">
+        {tab === 0 && (
+          <div className="segments">
+            {protocols.map((p) => (
               <button
+                key={p}
+                className={proto === p ? 'selected' : ''}
                 onClick={() => {
-                  scale(Math.max(2, zoom))
-                  pan(limit(at - data.length / Math.max(2, zoom) / 2, data.length / Math.max(2, zoom)))
+                  patch({ config: { ...s.config, proto: p } })
+                  type(samples[p])
                 }}
               >
-                Tới {time(at)} µs
-              </button>
-            )}
-            <div className="flex items-center gap-3 ml-auto">
-              <button
-                className="icon-btn"
-                title="Thu nhỏ"
-                disabled={zoom === 1}
-                onClick={() => resize(zoom / 2)}
-              >
-                <ZoomOut />
-              </button>
-              {zoom}×
-              <button
-                className="icon-btn"
-                title="Phóng to"
-                disabled={zoom >= 16}
-                onClick={() => resize(zoom * 2)}
-              >
-                <ZoomIn />
-              </button>
-            </div>
-          </div>
-          <div className="logic-display">
-            <div>
-              {lines.map((i) => (
-                <div className="pin" key={i}>
-                  {label(i)}
-                </div>
-              ))}
-            </div>
-            <div className="min-w-0">
-              <svg
-                viewBox="0 0 1000 320"
-                preserveAspectRatio="none"
-                style={{ width: '100%', height: 320, touchAction: 'pan-y', cursor: 'grab' }}
-                onPointerDown={(e) => {
-                  e.currentTarget.setPointerCapture(e.pointerId)
-                  drag.current = { x: e.clientX, from: start }
-                }}
-                onPointerMove={(e) => {
-                  if (drag.current)
-                    pan(
-                      limit(
-                        drag.current.from +
-                          ((drag.current.x - e.clientX) * range) / e.currentTarget.clientWidth,
-                      ),
-                    )
-                }}
-                onLostPointerCapture={() => (drag.current = null)}
-              >
-                {lines.map((i) => {
-                  const y = (j: number) => i * 40 + 31 - 22 * ((data[j] >> i) & 1)
-                  let d = 'M0 ' + y(Math.floor(start))
-                  for (let j = Math.floor(start) + 1; j < Math.min(data.length, start + range); j++)
-                    if (y(j) !== y(j - 1)) d += 'H' + ((j - start) * 1000) / range + 'V' + y(j)
-                  return (
-                    <g key={i}>
-                      <path d={'M0 ' + 40 * i + 'h1000'} stroke="var(--major)" />
-                      <path
-                        d={d + 'H1000'}
-                        stroke={['var(--cyan)', 'var(--green)', '#ae88ff', '#feaa53'][i % 4]}
-                        strokeWidth="1.7"
-                        vectorEffect="non-scaling-stroke"
-                        fill="none"
-                      />
-                    </g>
-                  )
-                })}
-                {at >= 0 && (
-                  <path
-                    d={'M' + ((at - start) * 1000) / range + ' 0v320'}
-                    stroke="var(--gold)"
-                    strokeDasharray="5 4"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                )}
-              </svg>
-              <div className="flex justify-between">
-                <span>{time(start)} µs</span>
-                <span>{time(start + range)} µs</span>
-              </div>
-            </div>
-          </div>
-          {zoom > 1 && (
-            <input
-              aria-label="Dịch thời gian"
-              type="range"
-              min={0}
-              max={data.length - range}
-              step="any"
-              value={start}
-              onChange={(e) => pan(+e.target.value)}
-              style={{ background: 'var(--rail)' }}
-            />
-          )}
-        </section>
-        <section className="panel pad grid gap-4">
-          <h2>Giải mã {proto}</h2>
-          <div className="flex flex-wrap gap-2">
-            {decoded.map((w) => (
-              <button
-                key={w.at}
-                title={time(w.at) + ' µs'}
-                onClick={() => {
-                  scale(4)
-                  pan(limit(w.at - data.length / 8, data.length / 4))
-                }}
-              >
-                0x{hex(w.value)} · {w.info}
+                {p}
               </button>
             ))}
           </div>
-          <p>
-            Chọn một byte để phóng to, sau đó kéo đồ thị để dịch thời gian. Các kênh không gắn tên chân
-            phát xung tham chiếu.
-          </p>
-        </section>
+        )}
+        <Panel
+          {...{
+            s,
+            r,
+            patch,
+            channel,
+            setChannel: select,
+            result,
+            tab,
+            page,
+            move: (p: number) => jump(p * pageSize),
+            goto: (pos: number) => goto(page * pageSize + (hits?.items.indexOf(pos) ?? 0)),
+            idle,
+            setIdle,
+          }}
+        />
+        {tab === 0 && sim && (
+          <form
+            className="grid gap-3"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const d = demo(-1, proto, draft)
+              replace(fresh(d.record, d.config))
+              type(draft)
+            }}
+          >
+            <label>
+              HEX để tạo mới (1–32 byte)
+              <input value={draft} onChange={(e) => type(e.target.value)} />
+            </label>
+            <button disabled={!/^([a-fA-F0-9]{2}\s+){0,31}[a-fA-F0-9]{2}$/.test(draft.trim())}>
+              Tạo tín hiệu
+            </button>
+            <Rate
+              value={r.rate}
+              change={(rate) => {
+                if (rate >= 1 && rate <= 1e9) {
+                  ref.current = { ...r, rate }
+                  patch({})
+                }
+              }}
+            />
+          </form>
+        )}
       </div>
     </>
+  )
+  return (
+    <div className="analyzer">
+      <Title tool="logic" fav={fav} simulation={sim}>
+        <button onClick={() => show('devices')}>
+          <Usb />
+          Thiết bị
+        </button>
+        <button onClick={() => show('sessions')}>
+          <FolderOpen />
+          Phiên đo
+        </button>
+        <button onClick={() => show('export')}>
+          <Download />
+          Xuất
+        </button>
+        <button className="primary" onClick={() => show('import')}>
+          <FileUp />
+          Nhập tệp
+        </button>
+      </Title>
+      <div className="acq-toolbar">
+        <div>
+          <select aria-label="Mở mô phỏng" value="" onChange={(e) => replace(example(+e.target.value))}>
+            <option value="" disabled>
+              Mở mô phỏng
+            </option>
+            {demos.map((v, i) => (
+              <option key={i} value={i}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </div>
+        <button onClick={() => detail(channel)} title="Tùy chỉnh kênh">
+          <SlidersHorizontal />
+          Kênh
+        </button>
+        <div className="trigger-nav">
+          <Crosshair className="gold" />
+          <div>
+            <select
+              value={s.trigger.kind}
+              aria-label="Cạnh"
+              onChange={(e) =>
+                patch({ trigger: { ...s.trigger, kind: e.target.value as Settings['trigger']['kind'] } })
+              }
+            >
+              {Object.entries(modes).map(([k, l]) => (
+                <option key={k} value={k}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button title="Vị trí đầu" disabled={hit < 0} onClick={() => goto(0)}>
+            Tới {hit < 0 ? '—' : seconds(hit / r.rate)}
+          </button>
+          <button title="Trigger trước" disabled={!index || busy} onClick={() => goto(index - 1)}>
+            <ChevronLeft />
+          </button>
+          <button
+            title="Trigger sau"
+            disabled={index + 1 >= (hits?.count || 0)}
+            onClick={() => goto(index + 1)}
+          >
+            <ChevronRight />
+          </button>
+        </div>
+        <button
+          className="ins-toggle"
+          title="Bảng điều khiển"
+          onClick={() => {
+            if (window.matchMedia('(max-width: 1100px)').matches) show('panel')
+            else hide(!hidden)
+          }}
+        >
+          <PanelRight />
+          <span>Công cụ</span>
+        </button>
+      </div>
+      {warning && (
+        <p role="alert" className="gold pb-3">
+          {warning}
+        </p>
+      )}
+      <div className={'analyzer-body ' + (hidden ? 'no-panel' : '')}>
+        <Waveform {...{ r, s, patch, channel, edit: detail, levels, words, hit, row }} />
+        <section className="panel inspector">{panel}</section>
+      </div>
+      <div className="acq-status">
+        <span>
+          {r.replay ? 'Phiên · ' : ''}
+          {r.source} · {n.toLocaleString('vi-VN')} mẫu · {size(n)}
+        </span>
+        <span>
+          {seconds(s.view.span / 10 / r.rate)}/div · CH{channel}
+        </span>
+        <span className={error ? 'danger' : busy ? 'gold' : 'green'}>
+          {busy ? 'Đang phân tích…' : error ? 'Lỗi' : words.length + ' mục · ' + proto}
+        </span>
+      </div>
+      <Results key={r.id + proto} r={r} words={words} proto={proto} logs={logs} focus={focus} />
+      {modal === 'panel' && (
+        <Modal title="Công cụ phân tích" close={close}>
+          {panel}
+        </Modal>
+      )}
+      {modal === 'import' && <Import apply={replace} close={close} />}
+      {modal === 'sessions' && (
+        <Sessions session={session} apply={(next) => replace(next, true)} close={close} />
+      )}
+      {modal === 'export' && (
+        <Export
+          session={session}
+          result={missing ? undefined : result}
+          close={close}
+          channel={channel}
+        />
+      )}
+      {modal === 'devices' && (
+        <Devices trigger={s.trigger} close={close} apply={(record: Capture) => replace(fresh(record))} />
+      )}
+      {modal === 'channel' && (
+        <ChannelEditor
+          r={r}
+          channel={edit}
+          row={row}
+          height={height}
+          close={close}
+          update={(lines) => {
+            if (inversion(lines) !== inversion(r.lines)) jump(0)
+            ref.current = { ...r, lines }
+            patch({})
+          }}
+        />
+      )}
+    </div>
   )
 }

@@ -1056,20 +1056,6 @@ dialog::backdrop {
     font-size: 21px;
   }
 }
-.logic-display {
-  display: grid;
-  grid-template-columns: 68px minmax(0, 1fr);
-  background: var(--screen);
-  padding: 14px;
-  border-radius: 9px;
-  font: 12px var(--mono);
-  color: var(--muted);
-}
-.pin {
-  height: 40px;
-  display: flex;
-  align-items: center;
-}
 .calc-select {
   display: none;
 }
@@ -1140,10 +1126,5 @@ dialog::backdrop {
   input:not([type='range']),
   select {
     font-size: 16px;
-  }
-  .logic-display {
-    padding-inline: 8px;
-    grid-template-columns: 53px minmax(0, 1fr);
-    font-size: 10px;
   }
 }
