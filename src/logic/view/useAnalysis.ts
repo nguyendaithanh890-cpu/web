@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { errorText, inversion, type Capture } from '../capture/model'
 import type { Settings } from '../capture/session'
 import type { Levels } from '../capture/indexing'
@@ -18,7 +18,7 @@ export function useAnalysis(
   const [error, warn] = useState('')
   const [busy, wait] = useState(true)
   const invert = inversion(r.lines)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const w = new Worker(new URL('../capture/analysis.worker.ts', import.meta.url), { type: 'module' })
     worker.current = w
     loaded.current = false
@@ -34,6 +34,7 @@ export function useAnalysis(
       }
     }
     w.onerror = (e) => {
+      if (w !== worker.current) return
       warn(e.message || 'Lỗi worker')
       wait(false)
     }
@@ -42,7 +43,7 @@ export function useAnalysis(
       w.terminate()
     }
   }, [r.data])
-  useEffect(() => {
+  useLayoutEffect(() => {
     wait(true)
     warn('')
     const id = ++token.current

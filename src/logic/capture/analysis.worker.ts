@@ -1,6 +1,7 @@
-import { analyze, type Request } from './analysis'
+import { createAnalysis, type Request } from './analysis'
 import { buildIndex } from './indexing'
 import { errorText } from './model'
+const analyze = createAnalysis()
 let data: Uint8Array
 self.onmessage = ({ data: q }: MessageEvent<Request & { token: number }>) => {
   try {

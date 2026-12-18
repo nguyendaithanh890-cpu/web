@@ -265,3 +265,43 @@ it('rejects broken data buffers and unsafe session settings', () => {
   r.settings.config.spi.bits = 40
   expect(() => validate(r)).toThrow()
 })
+
+it('worker reuses only matching analysis stages and discards previous buffers', async () => {
+  const { createAnalysis } = await import('./capture/analysis')
+  const run = createAnalysis()
+  const q = {
+    rate: 1e6,
+    config: cfg,
+    channel: 0,
+    trigger: initialTrigger,
+    invert: 0,
+    idle: true,
+    page: 0,
+  }
+  const first = serial([0x55], 1e6 / 115200, 0)
+  const a = run(first, q),
+    b = run(first, { ...q, channel: 1 })
+  expect(b.words).toBe(a.words)
+  expect(b.hits).toBe(a.hits)
+  expect(b.metrics.edges).toBe(0)
+  const c = run(new Uint8Array(first.length), q)
+  expect(c.words).toHaveLength(0)
+  expect(c.metrics.edges).toBe(0)
+  expect(c.hits.count).toBe(0)
+})
+it('batch trigger equals streaming detector for both polarities, inversion and holdoff', async () => {
+  const { detector } = await import('./capture/trigger')
+  const data = Uint8Array.from({ length: 300 }, (_, i) => i ^ (i >> 1))
+  for (const kind of ['rise', 'fall', 'edge', 'manual', 'off'] as const)
+    for (const holdoff of [0, 1, 6, 15])
+      for (const inv of [0, 255]) {
+        const trigger = { ...initialTrigger, kind, holdoff }
+        const accept = detector(trigger)
+        const hits = Array.from(data.keys()).filter((i) => accept(data[i] ^ inv, i))
+        for (const page of [0, 1, 2])
+          expect(matches(data, trigger, page, inv)).toEqual({
+            count: hits.length,
+            items: hits.slice(page * 32, page * 32 + 32),
+          })
+      }
+})

@@ -81,20 +81,41 @@ export function draw(
     ctx.strokeStyle = ctx.fillStyle = c.color
     ctx.lineWidth = mini ? 1 : 1.7
     if (light) ctx.filter = 'brightness(65%)'
+    if (dense) {
+      // Coalesce contiguous active pixels into a single band. In quiet runs
+      // the channel stays constant, so only one horizontal segment is needed.
+      const bit = 1 << c.index
+      let j = 0
+      while (j < n) {
+        const start = j,
+          active = masks[j] & bit
+        j++
+        while (j < n && (masks[j] & bit) === active) j++
+        if (active) ctx.fillRect(start, top + stripe * 0.23, j - start, stripe * 0.54)
+        else
+          ctx.fillRect(
+            start,
+            y(r.data[v.start + Math.floor((start * v.span) / n)]) - ctx.lineWidth / 2,
+            j - start,
+            ctx.lineWidth,
+          )
+      }
+      ctx.filter = 'none'
+      return
+    }
     ctx.beginPath()
     let last = y(r.data[v.start])
     ctx.moveTo(0, last)
-    const steps = dense ? n : v.span
+    const steps = v.span
     for (let j = 0; j < steps; j++) {
-      const sample = v.start + Math.floor((j * v.span) / steps)
+      const sample = v.start + j
       const cur = y(r.data[sample])
-      const px = dense ? j : x(sample)
+      const px = x(sample)
       if (cur !== last) {
         ctx.lineTo(px, last)
         ctx.lineTo(px, cur)
         last = cur
       }
-      if (dense && masks[j] & (1 << c.index)) ctx.fillRect(px, top + stripe * 0.23, 1, stripe * 0.54)
     }
     ctx.lineTo(w, last)
     ctx.stroke()

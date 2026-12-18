@@ -3,7 +3,15 @@
 export type Levels = Uint8Array[]
 export function buildIndex(data: Uint8Array) {
   const first = new Uint8Array(Math.ceil(data.length / 64))
-  for (let i = 1; i < data.length; i++) first[i >> 6] |= data[i] ^ data[i - 1]
+  // A block changes iff at least one byte differs from the preceding level.
+  for (let b = 0; b < first.length; b++) {
+    const start = b * 64,
+      end = Math.min(data.length, start + 64)
+    const level = data[start ? start - 1 : 0]
+    let changed = 0
+    for (let i = start; i < end; i++) changed |= data[i] ^ level
+    first[b] = changed
+  }
   const levels = [first]
   let last = first
   while (last.length > 16) {

@@ -18,10 +18,12 @@ type Props = {
   hit: number
   row: number
 }
+const emptyWords: Word[] = []
+const overview = { view: { start: 0, span: 1 }, a: 0, b: 0, markers: [] }
 function useDraw(
   ref: RefObject<HTMLCanvasElement | null>,
   r: Capture,
-  s: Settings,
+  s: Pick<Settings, 'view' | 'a' | 'b' | 'markers'>,
   levels: Levels,
   row: number,
   words: Word[],
@@ -86,7 +88,7 @@ export function Waveform({ r, s, patch, channel, edit, levels, words, hit, row }
   const lines = r.lines.filter((c) => c.enabled)
   const h = pad + row * lines.length
   useDraw(ref, r, s, levels, row, words, hit)
-  useDraw(mini, r, s, levels, row, words, hit, true)
+  useDraw(mini, r, overview, levels, row, emptyWords, -1, true)
   function move(start: number, span = v.span) {
     patch({ view: viewport(n, start, span) })
   }
