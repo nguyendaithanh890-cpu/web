@@ -14,10 +14,12 @@ import { errorText, size } from '../capture/model'
 import { newId } from '../../inventory/data'
 export function Sessions({
   session,
+  saved,
   apply,
   close,
 }: {
   session: Session
+  saved: () => void
   apply: (s: Session) => void
   close: () => void
 }) {
@@ -65,6 +67,7 @@ export function Sessions({
                 ...session,
                 record: { ...session.record, id: newId(), created: Date.now(), name: name.trim() },
               })
+              saved()
               note('Đã lưu phiên mới.')
             })
           }

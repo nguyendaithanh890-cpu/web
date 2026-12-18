@@ -1,3 +1,4 @@
+import { pendingCapture } from './drafts'
 import { createRoot } from 'react-dom/client'
 import { useState, useEffect, useRef } from 'react'
 import { get } from 'idb-keyval'
@@ -111,8 +112,8 @@ function App({ initial, failed }: { initial: Lab; failed: boolean }) {
   const ref = useRef(initial)
   const [write] = useState(() => labWriter(initial))
   useEffect(() => {
-    if (storage === 'ok') return
     const guard = (e: BeforeUnloadEvent) => {
+      if (storage === 'ok' && !pendingCapture() && !document.querySelector('form[data-dirty]')) return
       e.preventDefault()
       e.returnValue = true
     }
@@ -140,6 +141,13 @@ function App({ initial, failed }: { initial: Lab; failed: boolean }) {
   }
   useEffect(() => {
     function onHash() {
+      if (
+        document.querySelector('dialog form[data-dirty]') &&
+        !confirm('Rời biểu mẫu và bỏ dữ liệu chưa lưu?')
+      ) {
+        history.replaceState(null, '', location.pathname + location.search + hash)
+        return
+      }
       navigate(location.hash)
       open(false)
       window.scrollTo(0, 0)
@@ -160,7 +168,20 @@ function App({ initial, failed }: { initial: Lab; failed: boolean }) {
       window.removeEventListener('hashchange', onHash)
       window.removeEventListener('keydown', shortcuts)
     }
-  }, [])
+  }, [hash])
+  useEffect(() => {
+    if (!mobile) return
+    const desktop = matchMedia('(min-width:981px)')
+    const close = () => {
+      if (desktop.matches) open(false)
+    }
+    desktop.addEventListener('change', close)
+    document.querySelector<HTMLButtonElement>('aside button[title="Đóng menu"]')?.focus()
+    return () => {
+      desktop.removeEventListener('change', close)
+      document.querySelector<HTMLButtonElement>('header button[title="Mở menu"]')?.focus()
+    }
+  }, [mobile])
   useEffect(() => {
     document.documentElement.dataset.theme = light ? 'light' : 'dark'
   }, [light])
@@ -174,6 +195,7 @@ function App({ initial, failed }: { initial: Lab; failed: boolean }) {
         className={'nav-link ' + (!isStar && id === nav ? 'active' : '')}
         href={'#' + id}
         key={id}
+        aria-current={!isStar && id === nav ? 'page' : undefined}
         title={tools[id].name}
         onClick={() => open(false)}
       >
@@ -261,7 +283,7 @@ function App({ initial, failed }: { initial: Lab; failed: boolean }) {
             </div>
           </div>
         </aside>
-        <div className="work">
+        <div className="work" inert={mobile}>
           <header>
             <button
               className="bare desktop-only"
@@ -270,7 +292,12 @@ function App({ initial, failed }: { initial: Lab; failed: boolean }) {
             >
               <PanelLeft />
             </button>
-            <button className="bare mobile-only" title="Mở menu" onClick={() => open(true)}>
+            <button
+              className="bare mobile-only"
+              title="Mở menu"
+              aria-expanded={mobile}
+              onClick={() => open(true)}
+            >
               <Menu />
             </button>
             <span className="sep" />
@@ -306,7 +333,10 @@ function App({ initial, failed }: { initial: Lab; failed: boolean }) {
             key={nav}
             initial={{ opacity: 0, y: 5 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.2 }}
+            transition={{
+              opacity: { duration: 0.16 },
+              y: { type: 'spring', stiffness: 475, damping: 38 },
+            }}
           >
             <Suspense fallback={<p role="status">Đang tải…</p>}>
               {nav === 'scope' ? (
@@ -316,9 +346,7 @@ function App({ initial, failed }: { initial: Lab; failed: boolean }) {
               ) : nav === 'home' ? (
                 <Dashboard lab={lab} />
               ) : nav === 'logic' ? (
-                <Suspense fallback={<p>Đang tải…</p>}>
-                  <Logic fav={fav} />
-                </Suspense>
+                <Logic fav={fav} />
               ) : (
                 <Inventory {...{ lab, save, project, fav }} bom={page === 'bom'} />
               )}
@@ -372,6 +400,7 @@ function App({ initial, failed }: { initial: Lab; failed: boolean }) {
   )
 }
 const root = createRoot(document.getElementById('root')!)
-get<Lab>('xax-v1')
+Promise.resolve()
+  .then(() => get<Lab>('xax-v1'))
   .then((data) => root.render(<App initial={readLab(data)} failed={false} />))
   .catch(() => root.render(<App initial={empty} failed />))

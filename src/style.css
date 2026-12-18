@@ -1,17 +1,27 @@
 @import 'tailwindcss';
 :root {
   color-scheme: dark;
-  --bg: #0b0d11;
-  --side: #101318;
-  --panel: #13171e;
+  --space: 8px;
+  --gap: calc(var(--space) * 2);
+  --round: 7px;
+  --surface-radius: 10px;
+  --hairline: 1px solid var(--border);
+  --micro: 120ms;
+  --motion: 210ms;
+  --curve: cubic-bezier(0.2, 0.75, 0.26, 1);
+  --layer-nav: 20;
+  --layer-overlay: 32;
+  --bg: #0b0e12;
+  --side: #10151b;
+  --panel: #141a21;
   --raised: #1a1f28;
   --field: #0f1319;
-  --border: #292e38;
-  --line: #232831;
+  --border: #303947;
+  --line: #252e38;
   --rail: #303742;
   --text: #f2f5fa;
   --secondary: #c2c9d4;
-  --muted: #929dad;
+  --muted: #a1afbf;
   --cyan: #30def5;
   --green: #49e592;
   --tint: #0f2b34;
@@ -43,10 +53,10 @@
   --text: #101d2b;
   --secondary: #344353;
   --muted: #59687b;
-  --cyan: #007f98;
-  --green: #068650;
+  --cyan: #006c82;
+  --green: #006f49;
   --tint: #def6fa;
-  --gold: #c47c00;
+  --gold: #895300;
   --danger: #b51f13;
   --screen: #fcfdff;
   --minor: #f1f4f9;
@@ -83,8 +93,8 @@ a.btn {
   justify-content: center;
   align-items: center;
   gap: 9px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border: var(--hairline);
+  border-radius: var(--round);
   background: var(--raised);
   color: var(--text);
   height: 38px;
@@ -93,6 +103,7 @@ a.btn {
   font-size: 13px;
   cursor: pointer;
   transition:
+    transform var(--micro),
     background 0.16s,
     border-color 0.16s,
     color 0.16s;
@@ -160,7 +171,7 @@ input:not([type='range']),
 select,
 .field {
   background: var(--field);
-  border: 1px solid var(--border);
+  border: var(--hairline);
   color: var(--text);
   border-radius: 7px;
   height: 40px;
@@ -197,7 +208,7 @@ p {
   line-height: 1.7;
 }
 kbd {
-  border: 1px solid var(--border);
+  border: var(--hairline);
   background: var(--raised);
   color: var(--secondary);
   padding: 2px 6px;
@@ -220,8 +231,8 @@ button.danger {
   color: var(--danger);
 }
 .shell {
-  --side-width: clamp(218px, 16.8vw, 258px);
-  --gutter: clamp(20px, 2.25vw, 42px);
+  --side-width: clamp(210px, 15.8vw, 250px);
+  --gutter: clamp(18px, 1.8vw, 36px);
 }
 aside {
   position: fixed;
@@ -231,11 +242,11 @@ aside {
   border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
-  z-index: 20;
+  z-index: var(--layer-nav);
   overflow-y: auto;
 }
 .brand {
-  height: 90px;
+  height: 76px;
   display: flex;
   align-items: center;
   padding: 0 24px;
@@ -277,7 +288,7 @@ button.nav-link {
   justify-content: flex-start;
   padding: 0 14px;
   height: 44px;
-  border-radius: 8px;
+  border-radius: var(--round);
   margin: 4px 0;
   color: var(--secondary);
   font-size: 14px;
@@ -330,7 +341,7 @@ h3 {
   margin-left: var(--side-width);
 }
 header {
-  height: 66px;
+  height: 58px;
   background: var(--side);
   border-bottom: 1px solid var(--line);
   display: flex;
@@ -379,11 +390,11 @@ button.mobile-only {
 }
 main {
   max-width: 1800px;
-  padding: clamp(20px, 3.2vh, 36px) var(--gutter);
+  padding: clamp(18px, 2.5vh, 32px) var(--gutter);
   margin: auto;
 }
 .title-row {
-  margin-bottom: clamp(18px, 2.8vh, 30px);
+  margin-bottom: clamp(16px, 2.2vh, 24px);
 }
 .title-row .bare svg {
   width: 20px;
@@ -394,7 +405,7 @@ main {
   align-items: center;
   gap: 7px;
   color: var(--secondary);
-  border: 1px solid var(--border);
+  border: var(--hairline);
   border-radius: 6px;
   background: var(--panel);
   padding: 4px 9px;
@@ -413,8 +424,8 @@ main {
 .panel,
 dialog {
   background: var(--panel);
-  border-radius: 13px;
-  border: 1px solid var(--border);
+  border-radius: var(--surface-radius);
+  border: var(--hairline);
   min-width: 0;
   overflow: hidden;
 }
@@ -424,14 +435,14 @@ dialog {
 .scope-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(304px, 24vw, 370px);
-  gap: 20px;
+  gap: var(--gap);
   --in: clamp(17px, 1.5vw, 25px);
-  --head: 54px;
+  --head: 48px;
 }
 .scope-left {
   min-width: 0;
   display: grid;
-  gap: 20px;
+  gap: var(--gap);
   grid-template-rows: 1fr auto;
 }
 .trace {
@@ -442,7 +453,7 @@ dialog {
 .trace.expanded {
   position: fixed;
   inset: 12px;
-  z-index: 32;
+  z-index: var(--layer-overlay);
   box-shadow: 0 0 0 50vmax #05070be6;
 }
 body:has(.expanded),
@@ -583,8 +594,8 @@ tbody tr:last-child td {
   display: flex;
   align-items: center;
   flex: 1;
-  border-radius: 8px;
-  border: 1px solid var(--border);
+  border-radius: var(--round);
+  border: var(--hairline);
   background: var(--raised);
   height: 42px;
   padding-right: 12px;
@@ -650,7 +661,7 @@ button.selected {
   display: flex;
   border-radius: 6px;
   background: var(--field);
-  border: 1px solid var(--border);
+  border: var(--hairline);
   align-items: center;
   padding: 0 9px;
   width: 104px;
@@ -1126,5 +1137,355 @@ dialog::backdrop {
   input:not([type='range']),
   select {
     font-size: 16px;
+  }
+}
+
+/* Shared instrument workspace */
+.layout-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding-inline-end: 8px;
+  border-inline-end: var(--hairline);
+}
+.layout-actions > button,
+.analyzer .layout-actions > button:not(.bare) {
+  padding: 0;
+  color: var(--secondary);
+  width: 36px;
+  background: none;
+  border-color: transparent;
+}
+.layout-actions > button:is(:hover, [aria-pressed='true']) {
+  color: var(--cyan);
+  background: var(--tint);
+}
+.layout-actions dialog {
+  text-align: left;
+  font-weight: 450;
+}
+.layout-actions input {
+  width: 100%;
+  accent-color: var(--cyan);
+}
+.layout-actions dialog label {
+  gap: var(--gap);
+}
+.layout-actions dialog p,
+.measures h2 small {
+  font-size: 12px;
+  font-weight: 450;
+  color: var(--muted);
+}
+.shell:has(.workspace-active) :is(header, aside) {
+  display: none;
+}
+.shell:has(.workspace-active) .work {
+  margin: 0;
+}
+.shell:has(.workspace-active) main {
+  max-width: none;
+  padding: var(--gap);
+}
+.shell:has(.workspace-active) .plot {
+  min-height: clamp(320px, calc(100dvh - 375px), 1200px);
+}
+.scope-layout.folded {
+  grid-template-columns: minmax(0, 1fr);
+}
+.folded .controls {
+  display: none;
+}
+.measures :is(th, td) {
+  padding-inline: clamp(8px, 0.85vw, 15px);
+}
+.measures td {
+  font-size: 12.5px;
+}
+.measures th {
+  font:
+    500 12px 'Inter Variable',
+    sans-serif;
+}
+.measures h2 svg,
+.controls h2 svg {
+  color: var(--cyan);
+}
+.measures tr:last-child td:first-child b {
+  color: var(--green);
+}
+.measures tr td:first-child b {
+  font-weight: 650;
+}
+.measures .overflow-x-auto {
+  scrollbar-width: thin;
+}
+.plot canvas {
+  touch-action: none;
+}
+.nav-link.active {
+  box-shadow: inset 3px 0 var(--cyan);
+}
+.result {
+  overflow-wrap: anywhere;
+}
+aside,
+header {
+  padding-top: env(safe-area-inset-top);
+}
+main {
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
+}
+dialog[open] {
+  max-height: calc(100dvh - 30px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+dialog .pad {
+  padding-bottom: max(22px, env(safe-area-inset-bottom));
+}
+:where(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+button:active:not(:disabled),
+a.btn:active {
+  transform: scale(0.97);
+}
+[role='switch'] i {
+  transition: transform var(--micro) var(--curve);
+}
+@media (min-width: 801px) {
+  .scope-layout:not(.folded) {
+    grid-template-columns: minmax(0, 1fr) var(--ins-width, clamp(288px, 23.4vw, 364px));
+  }
+}
+@media (max-width: 1100px) {
+  .logic-width {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  .scope-width {
+    display: none;
+  }
+  .shell:has(.workspace-active) main {
+    padding: 12px;
+  }
+  .measures :is(td, th) {
+    padding-inline: 9px;
+  }
+}
+@media (max-width: 620px) {
+  .layout-actions {
+    gap: 0;
+    padding-inline-end: 4px;
+  }
+  .title-row > div:last-child:not(:first-child) {
+    gap: 6px;
+  }
+  .title-row button:not(.bare) {
+    padding-inline: 10px;
+    min-height: 38px;
+  }
+  .title-row .layout-actions > button:not(.bare) {
+    padding-inline: 0;
+  }
+  .measures h2 small {
+    font-size: 11px;
+  }
+  .title-row button.run {
+    min-width: 70px;
+  }
+  .trace-head button.bare,
+  .title-row button.bare,
+  header button.bare,
+  dialog button.bare {
+    min-width: 32px;
+    min-height: 36px;
+  }
+  .trace-head {
+    gap: 6px;
+  }
+  .trace-head > div {
+    gap: 3px;
+  }
+  .analyzer .title-row > div:last-child {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .analyzer .title-row .layout-actions {
+    grid-row: 1;
+    grid-column: 1/-1;
+    position: absolute;
+    right: 0;
+    top: 0;
+    border: 0;
+  }
+  .analyzer .title-row {
+    position: relative;
+  }
+  .analyzer .title-row .sim {
+    display: none;
+  }
+  .analyzer .title-row > div:first-child {
+    gap: 6px;
+  }
+  .analyzer .title-row h1 {
+    font-size: 20px;
+  }
+  .analyzer .acq-status {
+    font-size: 11px;
+  }
+  dialog[open] {
+    max-height: calc(100dvh - 14px);
+  }
+}
+@media (max-width: 379px) {
+  .title-row button:not(.bare) {
+    font-size: 12px;
+    padding-inline: 7px;
+  }
+  .title-row .icon-btn {
+    width: 32px;
+  }
+  .layout-actions > button {
+    width: 30px;
+  }
+  .title-row button.run {
+    min-width: 60px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes enter-panel {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+  @keyframes enter-drawer {
+    from {
+      opacity: 0;
+      transform: translateX(-10px);
+    }
+  }
+  @keyframes enter-sheet {
+    from {
+      opacity: 0;
+      transform: translateY(24px);
+    }
+  }
+  dialog[open],
+  .ins-body,
+  .controls,
+  .result {
+    animation: enter-panel var(--motion) var(--curve);
+  }
+  .drawer aside {
+    animation: enter-drawer var(--motion) var(--curve);
+  }
+  .shell:not(.narrow) aside .nav-link span {
+    animation: enter-drawer var(--motion) var(--curve);
+  }
+  .segments button,
+  .shape,
+  .nav-link,
+  select,
+  input {
+    transition:
+      background-color var(--micro),
+      color var(--micro),
+      border-color var(--micro),
+      transform var(--micro);
+  }
+  :root,
+  .panel,
+  aside,
+  header {
+    transition:
+      background-color var(--micro),
+      border-color var(--micro);
+  }
+  @media (max-width: 800px) {
+    dialog[open] {
+      animation-name: enter-sheet;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media (max-width: 700px) {
+  .analyzer .title-row {
+    position: relative;
+  }
+  .analyzer .title-row .layout-actions {
+    position: absolute;
+    right: 0;
+    top: 0;
+    padding: 0;
+    border: 0;
+  }
+  .analyzer .title-row .layout-actions > button:not(.bare) svg {
+    display: block;
+  }
+  .analyzer .title-row > div:last-child {
+    width: 100%;
+  }
+  .analyzer .title-row > div:first-child {
+    max-width: calc(100% - 80px);
+  }
+  .measures table {
+    display: grid;
+    grid-template-columns: 0.9fr 1fr 1fr;
+  }
+  .measures thead,
+  .measures tbody {
+    display: contents;
+  }
+  .measures tr {
+    display: grid;
+    min-width: 0;
+  }
+  .measures :is(td, th) {
+    height: 34px;
+    display: flex;
+    align-items: center;
+    padding: 0 9px;
+    font-size: 12px;
+    border: 0;
+  }
+  .measures tr td {
+    justify-content: flex-end;
+  }
+  .measures tr :is(th, td):nth-child(odd) {
+    background: var(--field);
+  }
+  .measures tr :is(th, td):first-child {
+    height: 42px;
+  }
+}
+@media (max-width: 380px) {
+  .title-row:has(.run) > div:last-child:not(:first-child) {
+    justify-content: space-between;
+    gap: 3px;
+  }
+  .title-row .layout-actions {
+    padding-right: 0;
+    border: 0;
+  }
+  .title-row:has(.run) button:not(.bare) {
+    gap: 4px;
+    padding: 0 5px;
+  }
+  .measures :is(td, th) {
+    font-size: 11px;
+    padding: 0 5px;
   }
 }

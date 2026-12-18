@@ -96,13 +96,7 @@ export function ChannelEditor({
       </div>
       <label>
         Chiều cao mỗi kênh · {row} px
-        <input
-          type="range"
-          min={32}
-          max={90}
-          value={row}
-          onChange={(e) => height(+e.target.value)}
-        />
+        <input type="range" min={32} max={90} value={row} onChange={(e) => height(+e.target.value)} />
       </label>
       <button onClick={close}>Xong</button>
     </Modal>
@@ -229,10 +223,7 @@ export function Panel({
       <>
         <label>
           Trigger phần mềm
-          <select
-            value={t.kind}
-            onChange={(e) => trigger({ kind: e.target.value as Trigger['kind'] })}
-          >
+          <select value={t.kind} onChange={(e) => trigger({ kind: e.target.value as Trigger['kind'] })}>
             {Object.entries(modes).map(([k, l]) => (
               <option value={k} key={k}>
                 {l}
@@ -252,20 +243,12 @@ export function Panel({
                 />
               </label>
             ) : t.kind === 'manual' ? (
-              <NumberBox
-                name="Vị trí mẫu"
-                value={t.manual}
-                change={(manual) => trigger({ manual })}
-              />
+              <NumberBox name="Vị trí mẫu" value={t.manual} change={(manual) => trigger({ manual })} />
             ) : (
               pin('Kênh trigger', t.ch, (ch) => trigger({ ch }))
             )}
             {['short', 'long'].includes(t.kind) && (
-              <NumberBox
-                name="Độ rộng (mẫu)"
-                value={t.width}
-                change={(width) => trigger({ width })}
-              />
+              <NumberBox name="Độ rộng (mẫu)" value={t.width} change={(width) => trigger({ width })} />
             )}
             <div className="fields">
               <NumberBox
@@ -326,6 +309,7 @@ export function Panel({
         <label>
           Ghi chú
           <textarea
+            aria-label="Ghi chú"
             maxLength={10000}
             rows={3}
             value={s.notes}
@@ -386,10 +370,7 @@ export function Panel({
             </label>
             <label>
               Mức rỗi
-              <select
-                value={+u.invert}
-                onChange={(e) => set('uart', { invert: !!+e.target.value })}
-              >
+              <select value={+u.invert} onChange={(e) => set('uart', { invert: !!+e.target.value })}>
                 <option value={0}>HIGH</option>
                 <option value={1}>LOW</option>
               </select>

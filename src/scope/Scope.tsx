@@ -1,7 +1,9 @@
+import { useWorkspace, visibleChannels, rememberChannels } from '../workspace'
 import { useDraft } from '../drafts'
 import { useEffect, useRef, useState } from 'react'
 import {
   Activity,
+  PanelRight,
   Camera,
   Clock3,
   Maximize,
@@ -112,7 +114,19 @@ const initialPoints = [
 ]
 const initialTime = 0.00025
 export default function Scope({ fav }: { fav: Favorite }) {
-  const [channels, set] = useDraft('scope.channels', defaults)
+  const workspace = useWorkspace('scope')
+  const [channels, set] = useDraft(
+    'scope.channels',
+    defaults.map((v, i) => ({ ...v, on: visibleChannels('scope', 2)[i] })),
+  )
+  useEffect(
+    () =>
+      rememberChannels(
+        'scope',
+        channels.map((c) => c.on),
+      ),
+    [channels],
+  )
   const [active, choose] = useState(0)
   const [time, setTime] = useDraft('scope.time', initialTime)
   const [running, run] = useDraft('scope.run', true)
@@ -135,6 +149,15 @@ export default function Scope({ fav }: { fav: Favorite }) {
   return (
     <>
       <Title tool="scope" simulation fav={fav}>
+        {workspace.actions}
+        <button
+          className="icon-btn"
+          aria-pressed={!workspace.layout.hidden}
+          title="Bảng điều khiển"
+          onClick={() => workspace.set({ hidden: !workspace.layout.hidden })}
+        >
+          <PanelRight />
+        </button>
         <button
           className="icon-btn"
           title="Lưu ảnh PNG"
@@ -170,7 +193,10 @@ export default function Scope({ fav }: { fav: Favorite }) {
           )}
         </button>
       </Title>
-      <div className="scope-layout">
+      <div
+        style={workspace.style}
+        className={'scope-layout' + (workspace.layout.hidden ? ' folded' : '')}
+      >
         <div className="scope-left">
           <section className={'panel trace ' + (expanded ? 'expanded' : '')}>
             <div className="trace-head flex items-center gap-4">

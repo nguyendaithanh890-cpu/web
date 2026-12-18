@@ -1,3 +1,5 @@
+import { useWorkspace, visibleChannels, rememberChannels } from '../workspace'
+import { useDraft } from '../drafts'
 import { useRef, useState, useEffect } from 'react'
 import {
   FolderOpen,
@@ -28,24 +30,29 @@ import './logic.css'
 const empty: Word[] = []
 function example(id: number) {
   const { record, config } = demo(id)
+  const visible = visibleChannels('logic', 8)
+  if (visible.some(Boolean))
+    record.lines.forEach((c) => {
+      c.enabled = visible[c.index]
+    })
   return fresh(record, config)
 }
 const initial = example(0)
 export default function Logic({ fav }: { fav: Favorite }) {
-  const ref = useRef(initial.record)
-  const [s, set] = useState(initial.settings)
+  const [r, setRecord] = useDraft('logic.record', initial.record)
+  const [s, set] = useDraft('logic.settings', initial.settings)
+  const [dirty, mark] = useDraft('logic.dirty', false)
+  const workspace = useWorkspace('logic')
+  const { row, hidden } = workspace.layout
   const [modal, show] = useState(''),
     [tab, open] = useState(0)
   const [edit, pick] = useState(0),
     [channel, select] = useState(0),
     [idle, setIdle] = useState(true)
-  const [row, height] = useState(42),
-    [hidden, hide] = useState(false)
   const [index, jump] = useState(0)
-  const [logs, log] = useState(['Mô phỏng · Hello World'])
-  const [draft, type] = useState('48 65 6C 6C 6F 20 57 6F 72 6C 64')
-  const r = ref.current,
-    proto = s.config.proto,
+  const [logs, log] = useDraft('logic.logs', ['Mô phỏng · Hello World'])
+  const [draft, type] = useDraft('logic.input', '48 65 6C 6C 6F 20 57 6F 72 6C 64')
+  const proto = s.config.proto,
     n = r.data.length,
     page = Math.floor(index / pageSize)
   const { levels, result, error, busy } = useAnalysis(r, s, page, channel, idle)
@@ -58,10 +65,13 @@ export default function Logic({ fav }: { fav: Favorite }) {
   function patch(fields: Partial<Settings>) {
     set((old) => ({ ...old, ...fields }))
     if (fields.trigger) jump(0)
+    if (fields.notes !== undefined || fields.markers) mark(true)
   }
   function replace(next: Session, replay = false) {
+    if (dirty && !confirm('Thay bản ghi chưa lưu? Hãy lưu phiên trước nếu cần giữ lại.')) return false
     pending.current = false
-    ref.current = { ...next.record, replay: replay || next.record.replay }
+    setRecord({ ...next.record, replay: replay || next.record.replay })
+    mark(!replay && !next.record.replay && next.record.source === 'WEB_SERIAL')
     set(next.settings)
     select(0)
     jump(0)
@@ -72,6 +82,7 @@ export default function Logic({ fav }: { fav: Favorite }) {
       new Date().toLocaleTimeString() + ' · ' + next.record.source + ' · ' + next.record.name,
       ...old.slice(0, 49),
     ])
+    return true
   }
   function focus(w: Word) {
     const span = Math.min(
@@ -89,7 +100,7 @@ export default function Logic({ fav }: { fav: Favorite }) {
         return { ...old, view: viewport(n, hit - (span * old.trigger.pre) / 100, span) }
       })
     }
-  }, [hit, busy, n])
+  }, [hit, busy, n, set])
   function goto(i: number) {
     pending.current = Math.floor(i / pageSize) !== page
     jump(i)
@@ -161,8 +172,7 @@ export default function Logic({ fav }: { fav: Favorite }) {
             onSubmit={(e) => {
               e.preventDefault()
               const d = demo(-1, proto, draft)
-              replace(fresh(d.record, d.config))
-              type(draft)
+              if (replace(fresh(d.record, d.config))) type(draft)
             }}
           >
             <label>
@@ -176,8 +186,7 @@ export default function Logic({ fav }: { fav: Favorite }) {
               value={r.rate}
               change={(rate) => {
                 if (rate >= 1 && rate <= 1e9) {
-                  ref.current = { ...r, rate }
-                  patch({})
+                  setRecord({ ...r, rate })
                 }
               }}
             />
@@ -189,6 +198,7 @@ export default function Logic({ fav }: { fav: Favorite }) {
   return (
     <div className="analyzer">
       <Title tool="logic" fav={fav} simulation={sim}>
+        {workspace.actions}
         <button onClick={() => show('devices')}>
           <Usb />
           Thiết bị
@@ -259,7 +269,7 @@ export default function Logic({ fav }: { fav: Favorite }) {
           title="Bảng điều khiển"
           onClick={() => {
             if (window.matchMedia('(max-width: 1100px)').matches) show('panel')
-            else hide(!hidden)
+            else workspace.set({ hidden: !hidden })
           }}
         >
           <PanelRight />
@@ -271,12 +281,13 @@ export default function Logic({ fav }: { fav: Favorite }) {
           {warning}
         </p>
       )}
-      <div className={'analyzer-body ' + (hidden ? 'no-panel' : '')}>
+      <div style={workspace.style} className={'analyzer-body ' + (hidden ? 'no-panel' : '')}>
         <Waveform {...{ r, s, patch, channel, edit: detail, levels, words, hit, row }} />
         <section className="panel inspector">{panel}</section>
       </div>
-      <div className="acq-status">
+      <div className="acq-status" role="status">
         <span>
+          {dirty ? 'Chưa lưu · ' : ''}
           {r.replay ? 'Phiên · ' : ''}
           {r.source} · {n.toLocaleString('vi-VN')} mẫu · {size(n)}
         </span>
@@ -295,7 +306,12 @@ export default function Logic({ fav }: { fav: Favorite }) {
       )}
       {modal === 'import' && <Import apply={replace} close={close} />}
       {modal === 'sessions' && (
-        <Sessions session={session} apply={(next) => replace(next, true)} close={close} />
+        <Sessions
+          saved={() => mark(false)}
+          session={session}
+          apply={(next) => replace(next, true)}
+          close={close}
+        />
       )}
       {modal === 'export' && (
         <Export
@@ -313,12 +329,20 @@ export default function Logic({ fav }: { fav: Favorite }) {
           r={r}
           channel={edit}
           row={row}
-          height={height}
+          height={(row) => workspace.set({ row })}
           close={close}
           update={(lines) => {
             if (inversion(lines) !== inversion(r.lines)) jump(0)
-            ref.current = { ...r, lines }
-            patch({})
+            setRecord({ ...r, lines })
+            if (sim && r.count === 8)
+              rememberChannels(
+                'logic',
+                lines
+                  .slice()
+                  .sort((a, b) => a.index - b.index)
+                  .map((c) => c.enabled),
+              )
+            if (!sim) mark(true)
           }}
         />
       )}

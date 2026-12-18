@@ -25,6 +25,9 @@ function Editor({ item, close, store }: { item: Part; close: () => void; store: 
   return (
     <Modal title={item.id ? 'Sửa linh kiện' : 'Thêm linh kiện'} close={close}>
       <form
+        onInput={(e) => {
+          e.currentTarget.dataset.dirty = '1'
+        }}
         className="grid gap-4"
         onSubmit={(e) => {
           e.preventDefault()
@@ -446,6 +449,9 @@ function Projects({ lab, save, project, fav }: Props) {
       {(create || dialog === 'rename') && (
         <Modal title={create ? 'Tạo dự án' : 'Đổi tên dự án'} close={close}>
           <form
+            onInput={(e) => {
+              e.currentTarget.dataset.dirty = '1'
+            }}
             className="grid gap-4"
             onSubmit={(e) => {
               e.preventDefault()
@@ -461,6 +467,7 @@ function Projects({ lab, save, project, fav }: Props) {
                 return warn('Tên dự án đã tồn tại.')
               warn('')
               const p = create ? { id: newId(), items: {}, updated: 0, name } : { ...current, name }
+              delete e.currentTarget.dataset.dirty
               patch(p)
               show('')
               location.hash = 'bom/' + p.id

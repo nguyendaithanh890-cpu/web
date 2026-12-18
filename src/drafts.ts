@@ -11,3 +11,6 @@ export function useDraft<T>(key: string, initial: T) {
   }, [key, value])
   return pair
 }
+export function pendingCapture() {
+  return drafts.get('logic.dirty') === true
+}
