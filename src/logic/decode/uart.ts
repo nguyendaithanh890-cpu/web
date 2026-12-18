@@ -66,9 +66,12 @@ export function uart(s: Uint8Array, rate: number, c: Config['uart'], invert = 0)
         }
       }
       if (errors.length) w.error = errors.join(', ')
+      // The next start may precede the nominal end if the transmitter runs fast.
+      const previous = result.at(-1)
+      if (previous?.direction === direction && previous.end > at) previous.end = at
       result.push(w)
       emitted++
-      at = Math.max(at, w.end - 2)
+      at = errors.includes('Break') ? w.end - 1 : pos(stop + stops.at(-1)!)
     }
   }
   return result.sort((a, b) => a.at - b.at).slice(0, maxWords)
