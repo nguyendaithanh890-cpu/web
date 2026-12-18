@@ -9,12 +9,11 @@ import {
   type Project,
   low,
   validPart,
-  importParts,
-  exportParts,
   money,
   projectParts,
   total,
 } from './data'
+import { importParts, exportParts } from './csv'
 import Papa from 'papaparse'
 
 type Props = Store & { project?: string; bom: boolean; fav: Favorite }
@@ -113,8 +112,13 @@ function Stock({ lab, save, fav }: Props) {
             e.target.value = ''
             busy(true)
             try {
-              const added = importParts(await f.text(), parts)
-              save({ parts: [...added, ...parts] })
+              if (f.size > 8 * 1024 * 1024) throw Error('CSV kho tối đa 8 MiB.')
+              const text = await f.text()
+              let added: Part[] = []
+              save((current) => {
+                added = importParts(text, current.parts)
+                return { parts: [...added, ...current.parts] }
+              })
               notify('Đã nhập ' + added.length + ' linh kiện.')
               search('')
               select('all')

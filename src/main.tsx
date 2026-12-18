@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { useState, useEffect, useRef } from 'react'
-import { get, set } from 'idb-keyval'
+import { get } from 'idb-keyval'
+import { labWriter, readLab, Conflict } from './inventory/storage'
 import { motion, MotionConfig } from 'motion/react'
 import {
   PanelLeft,
@@ -19,12 +20,14 @@ import {
 } from 'lucide-react'
 import { tools, all, calculators, searchText, type Tool } from './tools'
 import { Modal } from './ui'
-import Calculator from './calculator/Calculator'
+
 import Scope from './scope/Scope'
 import Dashboard from './Dashboard'
 import { empty, type Lab } from './inventory/data'
-import Inventory from './inventory/Inventory'
+
 import { lazy, Suspense } from 'react'
+const Inventory = lazy(() => import('./inventory/Inventory'))
+const Calculator = lazy(() => import('./calculator/Calculator'))
 const Logic = lazy(() => import('./logic/Logic'))
 import '@fontsource-variable/inter/index.css'
 import '@fontsource-variable/jetbrains-mono/index.css'
@@ -106,17 +109,29 @@ function App({ initial, failed }: { initial: Lab; failed: boolean }) {
   const nav = calculators.includes(page) ? 'calc' : page
   const { stars, light, collapsed } = lab
   const ref = useRef(initial)
-  function save(patch: Partial<Lab>) {
-    const data = { ...ref.current, ...patch }
+  const [write] = useState(() => labWriter(initial))
+  useEffect(() => {
+    if (storage === 'ok') return
+    const guard = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = true
+    }
+    window.addEventListener('beforeunload', guard)
+    return () => window.removeEventListener('beforeunload', guard)
+  }, [storage])
+  function save(patch: Partial<Lab> | ((current: Lab) => Partial<Lab>)) {
+    const data = { ...ref.current, ...(typeof patch === 'function' ? patch(ref.current) : patch) }
     ref.current = data
     update(data)
     if (failed) return
     status('pending')
-    set('xax-v1', data)
+    write(data)
       .then(() => {
         if (data === ref.current) status('ok')
       })
-      .catch(() => status('error'))
+      .catch((e) => {
+        if (data === ref.current) status(e instanceof Conflict ? 'conflict' : 'error')
+      })
   }
   const fav = {
     stars,
@@ -277,6 +292,11 @@ function App({ initial, failed }: { initial: Lab; failed: boolean }) {
               {light ? <Moon /> : <Sun />}
             </button>
           </header>
+          {storage === 'conflict' && (
+            <p role="alert" className="danger p-3">
+              Dữ liệu đã thay đổi ở tab khác. Đã chặn ghi đè. Xuất dữ liệu cần giữ trước khi tải lại.
+            </p>
+          )}
           {storage === 'error' && (
             <p role="alert" className="danger p-3">
               Không thể lưu vào IndexedDB. Thay đổi có thể mất khi tải lại.
@@ -288,19 +308,21 @@ function App({ initial, failed }: { initial: Lab; failed: boolean }) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.2 }}
           >
-            {nav === 'scope' ? (
-              <Scope fav={fav} />
-            ) : nav === 'calc' ? (
-              <Calculator page={page} fav={fav} />
-            ) : nav === 'home' ? (
-              <Dashboard lab={lab} />
-            ) : nav === 'logic' ? (
-              <Suspense fallback={<p>Đang tải…</p>}>
-                <Logic fav={fav} />
-              </Suspense>
-            ) : (
-              <Inventory {...{ lab, save, project, fav }} bom={page === 'bom'} />
-            )}
+            <Suspense fallback={<p role="status">Đang tải…</p>}>
+              {nav === 'scope' ? (
+                <Scope fav={fav} />
+              ) : nav === 'calc' ? (
+                <Calculator page={page} fav={fav} />
+              ) : nav === 'home' ? (
+                <Dashboard lab={lab} />
+              ) : nav === 'logic' ? (
+                <Suspense fallback={<p>Đang tải…</p>}>
+                  <Logic fav={fav} />
+                </Suspense>
+              ) : (
+                <Inventory {...{ lab, save, project, fav }} bom={page === 'bom'} />
+              )}
+            </Suspense>
           </motion.main>
         </div>
         {modal === 'search' && <SearchBox close={() => show('')} />}
@@ -351,5 +373,5 @@ function App({ initial, failed }: { initial: Lab; failed: boolean }) {
 }
 const root = createRoot(document.getElementById('root')!)
 get<Lab>('xax-v1')
-  .then((data) => root.render(<App initial={data ?? empty} failed={false} />))
+  .then((data) => root.render(<App initial={readLab(data)} failed={false} />))
   .catch(() => root.render(<App initial={empty} failed />))

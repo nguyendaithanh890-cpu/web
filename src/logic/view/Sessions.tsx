@@ -112,7 +112,7 @@ export function Sessions({
                       if (v) {
                         const s = await loadSession(i.id)
                         s.record.name = v.slice(0, 160)
-                        await saveSession(s)
+                        await saveSession(s, i)
                       }
                     })
                   }
@@ -147,7 +147,7 @@ export function Sessions({
                 <button
                   title="Xóa phiên"
                   onClick={() => {
-                    if (confirm('Xóa phiên ' + i.name + '?')) void action(() => removeSession(i.id))
+                    if (confirm('Xóa phiên ' + i.name + '?')) void action(() => removeSession(i))
                   }}
                 >
                   <Trash2 />
