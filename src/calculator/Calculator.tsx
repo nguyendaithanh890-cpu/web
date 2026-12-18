@@ -1,11 +1,23 @@
-import { useState } from 'react'
+import { useDraft } from '../drafts'
 import { Plus, X, Star } from 'lucide-react'
 import { calculators, tools, type Tool } from '../tools'
 import { Title, type Favorite } from '../ui'
-import { bands, colors, divider, format, led, ohm, parallel, rc, resistor, series } from './math'
+import {
+  bands,
+  quantity,
+  colors,
+  divider,
+  format,
+  led,
+  ohm,
+  parallel,
+  rc,
+  resistor,
+  series,
+} from './math'
 
 function ColorCode() {
-  const [code, set] = useState([4, 7, 2, 10])
+  const [code, set] = useDraft('calc.colors', [4, 7, 2, 10])
   const result = resistor(code)
   return (
     <>
@@ -67,7 +79,7 @@ function ColorCode() {
   )
 }
 const units: Record<string, Record<string, number>> = {
-  V: { V: 1, mV: 1e-3 },
+  V: { V: 1, mV: 1e-3, kV: 1e3 },
   I: { A: 1, mA: 1e-3, µA: 1e-6 },
   R: { Ω: 1, kΩ: 1e3, MΩ: 1e6 },
   C: { F: 1, mF: 1e-3, µF: 1e-6, nF: 1e-9, pF: 1e-12 },
@@ -128,14 +140,14 @@ function spec(id: Tool, mode: number): Spec {
   }
 }
 function Form({ id }: { id: Tool }) {
-  const [mode, select] = useState(0)
+  const [mode, select] = useDraft('calc.mode.' + id, 0)
   const { fields, compute, formula, unit } = spec(id, mode)
-  const [inputs, set] = useState(fields)
+  const [inputs, set] = useDraft('calc.inputs.' + id, fields)
   const multiple = id === 'resist' || id === 'cap'
   const modes = multiple ? ['Nối tiếp', 'Song song'] : id === 'ohm' ? ['Tìm V', 'Tìm I', 'Tìm R'] : []
   let result: string | undefined, error: string | undefined
   try {
-    const values = inputs.map((f) => Number(f.value.replace(',', '.')) * units[f.label[0]][f.unit])
+    const values = inputs.map((f) => quantity(f.value, units[f.label[0]][f.unit]))
     result = format(compute(...values), unit)
   } catch (e) {
     error = (e as Error).message
@@ -163,9 +175,9 @@ function Form({ id }: { id: Tool }) {
           {f.label}
           <span className="flex items-center gap-2">
             <input
-              type="number"
-              step="any"
-              min="0"
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
               value={f.value}
               aria-label={f.label}
               onChange={(e) => set(inputs.with(i, { ...f, value: e.target.value }))}
@@ -209,7 +221,13 @@ function Form({ id }: { id: Tool }) {
       )}
       <div className="result" aria-live="polite">
         {formula}
-        {error ? <p className="danger mt-3">{error}</p> : <strong>{result}</strong>}
+        {error ? (
+          <p role="alert" className="danger mt-3">
+            {error}
+          </p>
+        ) : (
+          <strong>{result}</strong>
+        )}
       </div>
       {id === 'divider' && <p>Điện áp trên R2 khi đầu ra không tải.</p>}
     </>

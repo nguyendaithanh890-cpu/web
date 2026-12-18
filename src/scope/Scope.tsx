@@ -1,3 +1,4 @@
+import { useDraft } from '../drafts'
 import { useEffect, useRef, useState } from 'react'
 import {
   Activity,
@@ -69,7 +70,7 @@ function Slider({
   return (
     <div className={'slider ' + (disabled ? 'dim' : '')}>
       <div className="flex items-center justify-between">
-        <span>{label}</span>
+        <span>{label === 'Biên độ' ? 'Biên độ đỉnh' : label}</span>
         <div className="num-field">
           <input
             type="number"
@@ -111,12 +112,12 @@ const initialPoints = [
 ]
 const initialTime = 0.00025
 export default function Scope({ fav }: { fav: Favorite }) {
-  const [channels, set] = useState(defaults)
+  const [channels, set] = useDraft('scope.channels', defaults)
   const [active, choose] = useState(0)
-  const [time, setTime] = useState(initialTime)
-  const [running, run] = useState(true)
+  const [time, setTime] = useDraft('scope.time', initialTime)
+  const [running, run] = useDraft('scope.run', true)
   const [cursors, toggle] = useState(false)
-  const [points, move] = useState(initialPoints)
+  const [points, move] = useDraft('scope.points', initialPoints)
   const [expanded, expand] = useState(false)
   const [reset, restart] = useState(0)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -219,7 +220,7 @@ export default function Scope({ fav }: { fav: Favorite }) {
           <section className="panel measures">
             <h2>
               <Activity />
-              Đo lường
+              Đo lường <small className="ml-auto">Lý thuyết · một chu kỳ</small>
             </h2>
             <div className="overflow-x-auto">
               <table>
@@ -227,14 +228,16 @@ export default function Scope({ fav }: { fav: Favorite }) {
                   <tr>
                     <th>Kênh</th>
                     <th>Vpp</th>
-                    <th>Vrms</th>
+                    <th title="RMS gồm độ lệch DC">Vrms</th>
+                    <th title="RMS của thành phần xoay chiều">RMS AC</th>
+                    <th>DC</th>
                     <th>Tần số</th>
                     <th>Chu kỳ</th>
                   </tr>
                 </thead>
                 <tbody>
                   {channels.map((ch, i) => {
-                    const { vpp, rms, frequency, period } = metrics(ch)
+                    const { vpp, rms, ac, dc, frequency, period } = metrics(ch)
                     return (
                       <tr key={i} className={ch.on ? '' : 'dim'}>
                         <td>
@@ -243,6 +246,8 @@ export default function Scope({ fav }: { fav: Favorite }) {
                         {[
                           vpp.toFixed(2) + ' V',
                           rms.toFixed(2) + ' V',
+                          ac.toFixed(3) + ' V',
+                          dc.toFixed(3) + ' V',
                           format(frequency, 'Hz'),
                           format(period, 's'),
                         ].map((s, j) => (
@@ -312,7 +317,7 @@ export default function Scope({ fav }: { fav: Favorite }) {
               key={active + 'a' + reset}
               label="Biên độ"
               value={c.amplitude}
-              min={0.05}
+              min={0}
               max={10}
               step={0.05}
               unit="V"
