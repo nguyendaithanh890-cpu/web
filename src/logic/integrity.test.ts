@@ -32,7 +32,8 @@ function serial(data: number[], ratio: number, phase: number, gap = 0) {
     '111' +
     data
       .map(
-        (x) => '0' + x.toString(2).padStart(8, '0').split('').reverse().join('') + '1' + '1'.repeat(gap),
+        (x) =>
+          '0' + x.toString(2).padStart(8, '0').split('').reverse().join('') + '1' + '1'.repeat(gap),
       )
       .join('') +
     '111'
@@ -115,7 +116,9 @@ it('UART resync after a clipped start, wrong baud and recovery across an idle ga
       .slice(-2)
       .map((w) => w.value),
   ).toEqual([140, 86])
-  expect(uart(bytes, 120000, { ...cfg.uart, baud: 14300 }).map((w) => w.value)).not.toEqual([140, 86])
+  expect(uart(bytes, 120000, { ...cfg.uart, baud: 14300 }).map((w) => w.value)).not.toEqual([
+    140, 86,
+  ])
 })
 it('1000 SPI transfers with independent bit order, polarity, select and variable clock', () => {
   for (let i = 0; i < 1000; i++) {
@@ -209,7 +212,11 @@ it('1000 sample streams, chunks, transitions, mapping, timing, metrics, lossless
     check((m.frequency ?? 0) >= 0 && (m.duty ?? 0) >= 0 && (m.duty ?? 0) <= 100, i, 'metrics')
     const k = rnd(n),
       end = k + 1 + rnd(n - k)
-    check(!!(activity(s, levels, k, end) & mask) === edges.some((x) => x >= k && x < end), i, 'index')
+    check(
+      !!(activity(s, levels, k, end) & mask) === edges.some((x) => x >= k && x < end),
+      i,
+      'index',
+    )
     check(
       !edges.length ||
         Math.abs(nearest(s, levels, k, ch) - k) === Math.min(...edges.map((x) => Math.abs(k - x))),
@@ -334,4 +341,41 @@ it('draw preserves a single-pixel pulse and inserts no edges into a quiet zoom',
   expect(path.map((a) => a[0])).toEqual([500, 500, 600, 600, 1000])
   expect(measure(s, r.rate, 0)).toEqual(before)
   expect(s.reduce((a, b) => a + b, 0)).toBe(1)
+})
+
+it('dims dense channel colors in light mode without running a filter per segment', async () => {
+  const { draw } = await import('./view/render')
+  const data = Uint8Array.from({ length: 2048 }, (_, i) => (i >> 3) & 1)
+  const r = capture(data, 1e6, 'alternating', 'SIMULATION', [], 1)
+  r.lines[0].color = '#ff8000'
+  const colors = new Set<string>()
+  const ctx = {
+    set filter(value: string) {
+      throw Error('Unexpected per-segment filter ' + value)
+    },
+    fillStyle: '',
+    fillRect() {
+      colors.add(this.fillStyle)
+    },
+  }
+  for (const light of [true, false]) {
+    colors.clear()
+    draw(
+      ctx as unknown as CanvasRenderingContext2D,
+      512,
+      r,
+      { start: 0, span: data.length },
+      buildIndex(data),
+      40,
+      [],
+      -1,
+      -1,
+      -1,
+      [],
+      light,
+      true,
+    )
+    expect(colors.has(light ? '#a65300' : '#ff8000')).toBe(true)
+    expect(r.lines[0].color).toBe('#ff8000')
+  }
 })

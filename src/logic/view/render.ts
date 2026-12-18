@@ -2,6 +2,15 @@ import { activity, type Levels } from '../capture/indexing'
 import { seconds, type Capture, type View } from '../capture/model'
 import { hex, type Word } from '../decode/types'
 export const pad = 87
+// Session and picker colors use #rrggbb. Apply the light-theme brightness
+// once per channel, not as a full canvas filter on each tiny segment.
+function dim(color: string) {
+  return color.replace(/[0-9a-f]{2}/gi, (pair) =>
+    Math.round(parseInt(pair, 16) * 0.65)
+      .toString(16)
+      .padStart(2, '0'),
+  )
+}
 export function draw(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -47,7 +56,8 @@ export function draw(
       ctx.fillText(seconds((v.start + (v.span * i) / 10) / r.rate), (i * w) / 10, 13)
     }
     ctx.textAlign = 'center'
-    const duplex = words.some((w) => w.direction === 'RX') && words.some((w) => w.direction === 'TX')
+    const duplex =
+      words.some((w) => w.direction === 'RX') && words.some((w) => w.direction === 'TX')
     for (const word of words) {
       if (word.end <= v.start) continue
       if (word.at >= v.start + v.span) break
@@ -78,9 +88,8 @@ export function draw(
     }
     const y = (sample: number) =>
       top + stripe * (!!(sample & (1 << c.index)) !== c.inverted ? 0.23 : 0.77)
-    ctx.strokeStyle = ctx.fillStyle = c.color
+    ctx.strokeStyle = ctx.fillStyle = light ? dim(c.color) : c.color
     ctx.lineWidth = mini ? 1 : 1.7
-    if (light) ctx.filter = 'brightness(65%)'
     if (dense) {
       // Coalesce contiguous active pixels into a single band. In quiet runs
       // the channel stays constant, so only one horizontal segment is needed.
@@ -100,7 +109,6 @@ export function draw(
             ctx.lineWidth,
           )
       }
-      ctx.filter = 'none'
       return
     }
     ctx.beginPath()
@@ -119,7 +127,6 @@ export function draw(
     }
     ctx.lineTo(w, last)
     ctx.stroke()
-    ctx.filter = 'none'
   })
   if (mini) return
   function flag(i: number, color: string, label: string) {

@@ -11,7 +11,7 @@ const server = await preview({
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined })
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
 const client = await page.context().newCDPSession(page)
-const result = { errors: [], frames: [], memory: [], overflow: [] }
+const result = { errors: [], frames: [], memory: [], overflow: [], themes: [] }
 page.on('pageerror', (e) => result.errors.push(e.message))
 page.on('console', (e) => {
   if (e.type() === 'error') result.errors.push(e.text())
@@ -117,8 +117,10 @@ try {
     await label('Mẫu A').fill(String(120 + i))
     await title('Bảng điều khiển').click()
     await title('Bảng điều khiển').click()
+    const startTheme = await page.evaluate(() => performance.now())
     await title('Giao diện sáng').click()
     await title('Giao diện tối').click()
+    result.themes.push(Math.round((await page.evaluate(() => performance.now())) - startTheme))
     await b('Nhập tệp').click()
     await page.locator('dialog input[type=file]').evaluate((el, i) => {
       const bytes = new Uint8Array(1e6)
