@@ -6,14 +6,23 @@
 - scope sinh mẫu theo thời gian, vẽ bằng Canvas theo mật độ điểm ảnh. Số đo lý thuyết tính trên một chu kỳ đầy đủ.
 - logic tách bộ phát mẫu khỏi bộ giải mã, dùng dãy mặt nạ 8 bit theo thời gian.
 - inventory lưu kho và BOM cùng nhau, tham chiếu theo ID. IndexedDB giữ dữ liệu trong trình duyệt hiện tại.
-- Nguồn dữ liệu phần cứng sau này có thể cung cấp khối mẫu qua giao diện ở sources.ts. M01 chỉ mô phỏng.
 - Service worker lưu bản dựng và phông chữ để chạy ngoại tuyến sau lần tải đầu tiên trên HTTPS hoặc localhost.
 
 ## Luồng dữ liệu và kiểm thử
 
-- `src/main.tsx` tải bản ghi `xax-v1` bằng idb-keyval trước khi hiển thị. Mỗi thay đổi lưu toàn bộ trạng thái Lab. Nếu tải dữ liệu thất bại thì chặn ghi đè và cảnh báo trên màn hình. Trạng thái công cụ đo chỉ tồn tại trong component đang mở.
+- `src/main.tsx` tải bản ghi `xax-v1` bằng idb-keyval trước khi hiển thị. Mỗi thay đổi lưu toàn bộ trạng thái Lab. Nếu tải dữ liệu thất bại thì chặn ghi đè và cảnh báo trên màn hình. Phiên logic lưu tách biệt theo yêu cầu người dùng.
 - `src/inventory/data.ts` kiểm tra toàn bộ CSV trước khi nối các dòng vào kho. BOM lưu số lượng theo ID, tính lại theo giá kho mỗi lần đọc. Không có khóa chỉnh sửa giữa nhiều tab.
 - `src/scope/signal.ts` định nghĩa hàm theo thời gian. Canvas lấy mẫu trong cửa sổ 10 × 8 ô, bật dải biên độ khi vượt giới hạn hiển thị. Độ lệch DC đóng góp vào phép tính RMS của cả bốn dạng sóng.
-- `src/logic/protocol.ts` truyền và giải mã độc lập. UART lấy mẫu giữa bit, SPI đọc cạnh lên khi CS thấp, I²C nhận START/STOP trên SDA khi SCL cao và đọc ACK ở xung thứ chín. Tốc độ lấy mẫu gấp 8 lần tốc độ bit. Bộ giải mã đọc trực tiếp bit trên kênh.
-- `src/sources.ts` mô tả Frame theo giây, Hz, vôn hoặc mặt nạ bit. Nguồn thu tương lai triển khai SampleSource với AsyncIterable và AbortSignal. Khi thêm thiết bị thật cần tách chỉ số đo từ mẫu thu khỏi công thức sóng lý tưởng.
 - Vitest kiểm tra logic độc lập với React. Playwright kiểm tra bản dựng production và service worker trên đường dẫn con như GitHub Pages.
+
+## Luồng thu và phân tích trong M02
+
+`src/logic/Logic.tsx` được tải khi đến `#logic`. Các module dưới đây nằm trong `src/logic`. `src/sources.ts` vẫn mô tả giao diện nguồn chung của M01. M02 dùng kiểu riêng cho bản ghi số và các khối truyền nối tiếp.
+
+1. **Nguồn** — `demo.ts` dùng bộ phát trong `protocol.ts`. `capture/files.worker.ts` phân tích tệp và chuyển quyền sở hữu ArrayBuffer cho trang. Khi hủy hoặc chọn tệp khác, giao diện dừng worker, bỏ bản xem trước và giữ nguyên bản đang mở. `hardware/serial.ts` đọc từng khối, ghép gói XAX, kiểm tra CRC và sequence. `hardware/usb.ts` tách máy trạng thái khỏi transport. Adapter trình duyệt chỉ yêu cầu chọn thiết bị và đọc descriptor.
+2. **Mô hình** — `capture/model.ts` dùng một Uint8Array, mỗi byte là một thời điểm với bit thấp nhất là CH0. Chỉ số i ứng với i / rate giây tính từ đầu bản ghi. Khoảng [a,b) dài (b−a) / rate giây. Thứ tự hàng và đảo mức khi phân tích độc lập với dữ liệu gốc. Cờ phát lại đi cùng nhãn nguồn. Kiểu LOCAL_BRIDGE dành cho mở rộng.
+3. **Bộ đệm** — `capture/trigger.ts` giữ trạng thái phát hiện cạnh giữa các lần đẩy khối. Với dung lượng N, mẫu thứ i ghi tại i modulo N. Đợi đủ P = round((N−1) × pre / 100) mẫu trước trigger, nhận mẫu khớp và N−P−1 mẫu sau đó. Khi đọc, ghép tối đa hai đoạn theo thứ tự thời gian. Khi tắt trigger, chế độ vòng giữ N mẫu gần nhất tới khi dừng.
+4. **Phân tích** — `view/useAnalysis.ts` chuyển một bản sao mẫu sang worker khi đổi dữ liệu. Trang giữ bản gốc để vẽ và xuất. Worker trả chỉ mục bằng transfer, nhận cấu hình ở các lần kế tiếp. Mỗi yêu cầu có số thứ tự để bỏ kết quả cũ. Khi thay nguồn hoặc rời trang, worker bị dừng. `capture/measure.ts` tính trên toàn bộ cửa sổ thu, `capture/trigger.ts` đếm lần khớp và giữ một trang 32 vị trí. Bộ giải mã đọc mẫu theo [UART](docs/protocols/UART.md), [SPI](docs/protocols/SPI.md) hoặc [I²C](docs/protocols/I2C.md).
+5. **Hiển thị** — `capture/indexing.ts` OR các XOR giữa hai mẫu kề nhau theo khối 64 mẫu, tính cả cạnh ở biên trái. Mỗi cấp tiếp theo gộp 16 khối, chi phí tạo O(n). Khi thu nhỏ, `view/render.ts` truy vấn hoạt động theo cột pixel để giữ dấu vết xung ngắn. Khi bám cạnh, duyệt khối gần trước, bỏ khối trống và các khối xa hơn cạnh tốt nhất đã thấy. Canvas chỉ vẽ vùng nhìn. Bảng kết quả phân trang 100 dòng.
+6. **Lưu phiên** — `capture/session.ts` ghi cặp khóa info và data cùng giao dịch vào store sessions của xax-captures-v1. Danh sách chỉ đọc tóm tắt. Tệp .xax v1 có tiền tố 12 byte gồm ASCII XAX1, chiều dài header và CRC-32 header (hai uint32 big-endian). Tiếp theo là JSON UTF-8 chứa cấu hình, số mẫu, CRC-32 dữ liệu rồi các byte mẫu. Kiểm tra phiên bản, độ dài, CRC và cấu hình khi đọc. CRC phát hiện lỗi truyền, không xác thực nguồn.
+7. **Tệp bên ngoài** — `capture/files.ts` kiểm tra cột và lưới thời gian của CSV, ánh xạ bit RAW. `capture/sr.ts` kiểm tra thư mục ZIP, giới hạn kích thước trước và trong giải nén, đối chiếu CRC và đọc metadata trước khi ghép các khối logic. `capture/vcd.ts` lấy các thay đổi scalar trên lưới mẫu. Xem [phạm vi nhập](docs/user/IMPORT_PULSEVIEW.md).
