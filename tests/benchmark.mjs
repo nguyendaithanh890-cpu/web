@@ -15,14 +15,14 @@ try {
       async ({ n, kind }) => {
         const { buildIndex, nearest } = await import('/src/logic/capture/indexing.ts')
         const { raw, defaults } = await import('/src/logic/capture/files.ts')
-        const { draw } = await import('/src/logic/view/render.ts')
+        const { draw, pad } = await import('/src/logic/view/render.ts')
         const { uart } = await import('/src/logic/decode/uart.ts')
         const { spi } = await import('/src/logic/decode/spi.ts')
         const { defaultConfig } = await import('/src/logic/decode/types.ts')
         const { generate } = await import('/src/logic/protocol.ts')
         const canvas = document.createElement('canvas')
         canvas.width = 1100
-        canvas.height = 410
+        canvas.height = pad + 43 * 8
         const ctx = canvas.getContext('2d', { willReadFrequently: true })
         const times = []
         let start = performance.now()
