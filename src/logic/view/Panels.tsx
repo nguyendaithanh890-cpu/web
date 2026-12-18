@@ -1,3 +1,4 @@
+import { baudRates } from '../decode/baud'
 import { useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { format } from '../../calculator/math'
@@ -95,7 +96,13 @@ export function ChannelEditor({
       </div>
       <label>
         Chiều cao mỗi kênh · {row} px
-        <input type="range" min={32} max={90} value={row} onChange={(e) => height(+e.target.value)} />
+        <input
+          type="range"
+          min={32}
+          max={90}
+          value={row}
+          onChange={(e) => height(+e.target.value)}
+        />
       </label>
       <button onClick={close}>Xong</button>
     </Modal>
@@ -198,6 +205,7 @@ export function Panel({
     )
   }
   const hits = result?.hits
+  const estimate = result?.estimate
   const [sample, setSample] = useState(0)
   if (tab === 1)
     return (
@@ -221,7 +229,10 @@ export function Panel({
       <>
         <label>
           Trigger phần mềm
-          <select value={t.kind} onChange={(e) => trigger({ kind: e.target.value as Trigger['kind'] })}>
+          <select
+            value={t.kind}
+            onChange={(e) => trigger({ kind: e.target.value as Trigger['kind'] })}
+          >
             {Object.entries(modes).map(([k, l]) => (
               <option value={k} key={k}>
                 {l}
@@ -241,12 +252,20 @@ export function Panel({
                 />
               </label>
             ) : t.kind === 'manual' ? (
-              <NumberBox name="Vị trí mẫu" value={t.manual} change={(manual) => trigger({ manual })} />
+              <NumberBox
+                name="Vị trí mẫu"
+                value={t.manual}
+                change={(manual) => trigger({ manual })}
+              />
             ) : (
               pin('Kênh trigger', t.ch, (ch) => trigger({ ch }))
             )}
             {['short', 'long'].includes(t.kind) && (
-              <NumberBox name="Độ rộng (mẫu)" value={t.width} change={(width) => trigger({ width })} />
+              <NumberBox
+                name="Độ rộng (mẫu)"
+                value={t.width}
+                change={(width) => trigger({ width })}
+              />
             )}
             <div className="fields">
               <NumberBox
@@ -334,11 +353,9 @@ export function Panel({
             list="baud-list"
           />
           <datalist id="baud-list">
-            {[1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600, 1e6].map(
-              (n) => (
-                <option key={n}>{n}</option>
-              ),
-            )}
+            {baudRates.map((n) => (
+              <option key={n}>{n}</option>
+            ))}
           </datalist>
           <div className="fields">
             {pin('TX', u.tx, (tx) => set('uart', { tx }), true)}
@@ -369,7 +386,10 @@ export function Panel({
             </label>
             <label>
               Mức rỗi
-              <select value={+u.invert} onChange={(e) => set('uart', { invert: !!+e.target.value })}>
+              <select
+                value={+u.invert}
+                onChange={(e) => set('uart', { invert: !!+e.target.value })}
+              >
                 <option value={0}>HIGH</option>
                 <option value={1}>LOW</option>
               </select>
@@ -378,6 +398,21 @@ export function Panel({
           <div className="measure-line">
             Mẫu / bit<strong>{u.baud ? (r.rate / u.baud).toFixed(3) : '—'}</strong>
           </div>
+          {estimate && (
+            <>
+              <div className="measure-line" title={estimate.fit + '% khoảng cạnh khớp lưới bit'}>
+                Ước lượng {u.tx >= 0 ? 'TX' : 'RX'}
+                <strong>
+                  {estimate.baud} · tin cậy {estimate.confidence}
+                </strong>
+              </div>
+              {estimate.baud !== u.baud && (
+                <button onClick={() => set('uart', { baud: estimate.baud })}>
+                  Dùng {estimate.baud} baud
+                </button>
+              )}
+            </>
+          )}
         </>
       ) : c.proto === 'SPI' ? (
         <>

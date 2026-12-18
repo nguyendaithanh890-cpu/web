@@ -4,7 +4,23 @@ import { preview } from 'vite'
 import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
+// Deliver a byte-distinct copy of the built worker for the update lifecycle check.
+let upgrade = false
+const sw = await readFile('dist/sw.js', 'utf8')
 const server = await preview({
+  plugins: [
+    {
+      name: 'test-worker-update',
+      configurePreviewServer(server) {
+        server.middlewares.use((req, res, next) => {
+          if (!upgrade || req.url !== '/web/sw.js') return next()
+          res.setHeader('Content-Type', 'application/javascript')
+          res.setHeader('Cache-Control', 'no-store')
+          res.end(sw + '\n// update test')
+        })
+      },
+    },
+  ],
   base: '/web/',
   preview: { host: '127.0.0.1', port: 4187, strictPort: true },
 })
@@ -85,7 +101,8 @@ try {
   await text('96.000')
   await label('TX').selectOption('1')
   await label('TX').selectOption('0')
-  await label('Baud rate').fill('115200')
+  await button('Dùng 115200 baud').click()
+  assert.equal(await label('Baud rate').inputValue(), '115200')
   await button('0x45 · 8N1').first().waitFor()
   await shot('uart')
   await page.getByTitle('Phóng to', { exact: true }).click()
@@ -186,6 +203,30 @@ try {
   assert.equal(await label('Mẫu A').inputValue(), '6000000')
   console.log('OK 24M worker import, analysis, edge snap')
   await testSerial(page)
+  upgrade = true
+  await page.evaluate(async () => {
+    const reg = await navigator.serviceWorker.ready
+    const previous = navigator.serviceWorker.controller
+    const changed = new Promise((resolve, reject) => {
+      const expiry = setTimeout(() => reject(Error('No service worker upgrade')), 8000)
+      navigator.serviceWorker.addEventListener(
+        'controllerchange',
+        () => {
+          clearTimeout(expiry)
+          if (
+            !navigator.serviceWorker.controller ||
+            previous === navigator.serviceWorker.controller
+          )
+            reject(Error('Worker unchanged'))
+          else resolve()
+        },
+        { once: true },
+      )
+    })
+    await Promise.all([reg.update(), changed])
+  })
+  assert.deepEqual(await readStore(), before)
+  console.log('OK service worker update and M01 IndexedDB')
   await context.setOffline(true)
   await page.reload()
   await settled()
@@ -220,6 +261,15 @@ try {
   await upload('offline.bin', Buffer.from([0, 1, 0]))
   await button('Mở bản ghi').click()
   await text('offline.bin')
+  await settled()
+  assert.equal(page.workers().filter((w) => w.url().includes('analysis.worker')).length, 1)
+  const closed = page.workers().map((w) => w.waitForEvent('close', { timeout: 6000 }))
+  await page.evaluate(() => {
+    location.hash = 'home'
+  })
+  await Promise.all(closed)
+  assert.equal(page.workers().length, 0)
+  console.log('OK dedicated workers released on exit')
   assert.deepEqual(errors, [])
   console.log('OK /web/ offline workers, both themes, mobile drawer, 16 layouts, no console errors')
 } catch (e) {

@@ -1,3 +1,4 @@
+import { estimateBaud } from './baud'
 import { it, expect } from 'vitest'
 import { defaultConfig as cfg } from './types'
 import { demo } from '../demo'
@@ -43,9 +44,9 @@ it('rejects noise, handles idle LOW, two directions, parity, break and truncatio
     [5, 'Thiếu frame'],
   ] as const) {
     const d = demo(id)
-    expect(uart(d.record.data, d.record.rate, d.config.uart).some((w) => w.error?.includes(flag))).toBe(
-      true,
-    )
+    expect(
+      uart(d.record.data, d.record.rate, d.config.uart).some((w) => w.error?.includes(flag)),
+    ).toBe(true)
   }
   expect(uart(stream('1000000000000', 8), 921600, cfg.uart)[0].error).toContain('Break')
   expect(() => uart(data, 1, cfg.uart)).toThrow()
@@ -62,7 +63,10 @@ it.each([0, 1, 2, 3])('SPI mode %i MOSI/MISO and CS', (mode) => {
   expect(words.every((w) => !w.error)).toBe(true)
 })
 it.each([8, 16, 32])('SPI %i unsigned, no CS and partial', (bits) => {
-  const s = Uint8Array.from([0, ...Array.from({ length: bits }, (_, i) => (i ? [0, 2] : [1, 3])).flat()])
+  const s = Uint8Array.from([
+    0,
+    ...Array.from({ length: bits }, (_, i) => (i ? [0, 2] : [1, 3])).flat(),
+  ])
   const c = { ...cfg.spi, cs: -1, bits }
   expect(spi(s, 10, c)[0].value).toBe(2 ** (bits - 1))
   expect(spi(s, 10, { ...c, lsb: true })[0].value).toBe(1)
@@ -99,4 +103,20 @@ it('recovers after bad stop and handles 1.5 stops', () => {
   expect(
     uart(stream('1101111111', 8), 921600, { ...cfg.uart, bits: 5, stop: 1.5 })[0].error,
   ).toBeUndefined()
+})
+
+it.each([
+  [1e6, 9600],
+  [1e6, 115200],
+  [24e6, 921600],
+  [24e6, 1e6],
+])('estimates baud at %i / %i', (rate, baud) => {
+  const signal = stream('11' + '00101110110110100101'.repeat(12), rate / baud)
+  expect(estimateBaud(signal, rate, 0)?.baud).toBe(baud)
+  expect(estimateBaud(signal, rate, 1)).toBeUndefined()
+})
+it('declines baud estimation for ambiguous clocks, idle and short traces', () => {
+  for (const bits of ['10'.repeat(40), '101010001110001', '1'.repeat(100)]) {
+    expect(estimateBaud(stream(bits, 8), 921600, 0)).toBeUndefined()
+  }
 })

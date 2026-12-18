@@ -22,10 +22,15 @@ it.runIf(path)('independent sigrok-dumps captures', async () => {
   )
   expect(words[0].error).toContain('CS')
   expect(words[1]).toMatchObject({ value: 0x35, bits: 8 })
-  expect(values.every((w, i) => w.direction === 'TX' && !w.error && w.value === (128 + i) % 256)).toBe(
-    true,
-  )
+  expect(
+    values.every((w, i) => w.direction === 'TX' && !w.error && w.value === (128 + i) % 256),
+  ).toBe(true)
   expect(new Set(values.map((w) => w.value)).size).toBe(256)
-  expect(frames.some((w) => w.value === 0xa2)).toBe(true)
+  expect(frames.slice(0, 4)).toMatchObject([
+    { info: 'START' },
+    { value: 0xa2, info: 'Địa chỉ 0x51 · Ghi · ACK' },
+    { value: 0x55, direction: 'DATA' },
+    { value: 0x66, direction: 'DATA' },
+  ])
   expect(values.length).toBeGreaterThan(100)
 })
