@@ -44,6 +44,14 @@ export function Modal({
   children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  function dismiss() {
+    const form = ref.current?.querySelector<HTMLFormElement>('form[data-dirty]')
+    if (form) {
+      if (!confirm('Bỏ dữ liệu chưa lưu trong biểu mẫu?')) return
+      delete form.dataset.dirty
+    }
+    close()
+  }
   useEffect(() => {
     const d = ref.current!
     d.showModal()
@@ -53,15 +61,18 @@ export function Modal({
     <dialog
       ref={ref}
       aria-label={title}
-      onCancel={close}
+      onCancel={(e) => {
+        e.preventDefault()
+        dismiss()
+      }}
       onClick={(e) => {
-        if (e.target === ref.current) close()
+        if (e.target === ref.current) dismiss()
       }}
     >
       <div className="pad grid gap-5">
         <div className="flex items-center justify-between">
           <h2>{title}</h2>
-          <button title="Đóng" className="bare" onClick={close}>
+          <button title="Đóng" className="bare" onClick={dismiss}>
             <X />
           </button>
         </div>

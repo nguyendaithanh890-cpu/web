@@ -1,4 +1,4 @@
-import { createStore, delMany, get, keys, setMany } from 'idb-keyval'
+import { createStore, promisifyRequest, get, keys } from 'idb-keyval'
 import { newId } from '../../inventory/data'
 import { capacity, check, sources, type Capture, type View, mib } from './model'
 import { initialTrigger, detector, type Trigger } from './trigger'
@@ -14,7 +14,7 @@ export type Settings = {
   notes: string
 }
 export type Session = { version: 1; record: Capture; settings: Settings }
-export function fresh(record: Capture, config = defaultConfig): Session {
+export function fresh(record: Capture, config = structuredClone(defaultConfig)): Session {
   const n = record.data.length
   return {
     version: 1,
@@ -45,10 +45,14 @@ function matchesSchema(actual: unknown, shape: unknown): boolean {
 export function validate(session: Session, limit = 256) {
   check(session.version === 1, 'Phiên bản XAX chưa hỗ trợ.')
   const { record: r, settings: s } = session
+  check(r.data instanceof Uint8Array, 'Dữ liệu phiên phải là mẫu 8 bit.')
   const n = capacity(r.data.length, r.rate, limit)
   const bad = 'Cấu hình phiên bị hỏng.'
   check(
     sources.includes(r.source) &&
+      typeof r.id === 'string' &&
+      !!r.id &&
+      (r.replay === undefined || typeof r.replay === 'boolean') &&
       typeof r.name === 'string' &&
       r.name.length <= 256 &&
       Number.isFinite(r.created) &&
@@ -86,7 +90,16 @@ export function validate(session: Session, limit = 256) {
   detector(s.trigger)
   const { uart: u, spi: p, i2c: i } = s.config
   check(
-    [u.tx, u.rx, p.miso, p.cs].every((n) => Number.isInteger(n) && n >= -1 && n < 8) &&
+    [5, 6, 7, 8, 9].includes(u.bits) &&
+      [1, 1.5, 2].includes(u.stop) &&
+      ['none', 'even', 'odd'].includes(u.parity) &&
+      u.baud > 0 &&
+      u.baud <= 1e9 &&
+      Number.isInteger(p.bits) &&
+      p.bits >= 4 &&
+      p.bits <= 32 &&
+      [0, 1, 2, 3].includes(p.mode) &&
+      [u.tx, u.rx, p.miso, p.cs].every((n) => Number.isInteger(n) && n >= -1 && n < 8) &&
       [p.sck, p.mosi, i.sda, i.scl].every((n) => Number.isInteger(n) && n >= 0 && n < 8),
     bad,
   )
@@ -150,15 +163,38 @@ export function deserialize(buffer: ArrayBuffer, json = false, limit = 128): Ses
 // Separate store, no upgrade transaction on the M01 database.
 const storeV1 = createStore('xax-captures-v1', 'sessions')
 export type Summary = Pick<Capture, 'id' | 'name' | 'created' | 'source' | 'rate'> & { bytes: number }
-export async function saveSession(session: Session) {
-  const { id, name, created, source, rate, data } = validate(session).record
-  await setMany(
-    [
-      ['info:' + id, { id, name, created, source, rate, bytes: data.length }],
-      ['data:' + id, session],
-    ],
-    storeV1,
-  )
+async function commitSession(id: string, expected: Summary | undefined, session?: Session) {
+  if (session) validate(session)
+  await storeV1('readwrite', (store) => {
+    const done = promisifyRequest(store.transaction)
+    const read = store.get('info:' + id)
+    let conflict = false
+    read.onsuccess = () => {
+      if (JSON.stringify(read.result) !== JSON.stringify(expected)) {
+        conflict = true
+        store.transaction.abort()
+        return
+      }
+      if (session) {
+        const { name, created, source, rate, data } = session.record
+        store.put({ id, name, created, source, rate, bytes: data.length }, 'info:' + id)
+        store.put(session, 'data:' + id)
+      } else {
+        store.delete('info:' + id)
+        store.delete('data:' + id)
+      }
+    }
+    return done.catch((error) => {
+      if (conflict) throw Error('Phiên đã thay đổi. Đóng và mở lại danh sách phiên.')
+      throw error
+    })
+  })
+}
+export function saveSession(s: Session, expected?: Summary) {
+  return commitSession(s.record.id, expected, s)
+}
+export function removeSession(expected: Summary) {
+  return commitSession(expected.id, expected)
 }
 export async function sessions() {
   const store = storeV1
@@ -168,11 +204,23 @@ export async function sessions() {
         .filter((k) => k.startsWith('info:'))
         .map((k) => get<Summary>(k, store)),
     )
-  ).filter((s): s is Summary => !!s)
+  ).filter((s): s is Summary => {
+    if (!s) return false
+    check(
+      typeof s.name === 'string' &&
+        typeof s.id === 'string' &&
+        sources.includes(s.source) &&
+        Number.isSafeInteger(s.bytes) &&
+        s.bytes > 0 &&
+        Number.isFinite(s.created),
+      'Thông tin phiên không hợp lệ.',
+    )
+    return true
+  })
 }
 export async function loadSession(id: string) {
   const s = await get<Session>('data:' + id, storeV1)
   check(s, 'Phiên không còn tồn tại.')
+  check(s.record.id === id, 'Mã phiên không khớp.')
   return validate(s)
 }
-export const removeSession = (id: string) => delMany(['data:' + id, 'info:' + id], storeV1)

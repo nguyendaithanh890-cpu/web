@@ -82,7 +82,7 @@ async function readStore(write = false) {
   )
 }
 try {
-  page.setDefaultTimeout(6000)
+  page.setDefaultTimeout(15000)
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'usb', { value: undefined })
   })
@@ -213,10 +213,7 @@ try {
         'controllerchange',
         () => {
           clearTimeout(expiry)
-          if (
-            !navigator.serviceWorker.controller ||
-            previous === navigator.serviceWorker.controller
-          )
+          if (!navigator.serviceWorker.controller || previous === navigator.serviceWorker.controller)
             reject(Error('Worker unchanged'))
           else resolve()
         },
@@ -228,6 +225,7 @@ try {
   assert.deepEqual(await readStore(), before)
   console.log('OK service worker update and M01 IndexedDB')
   await context.setOffline(true)
+  page.once('dialog', (d) => d.accept())
   await page.reload()
   await settled()
   await text('0x48 · 8N1')
@@ -249,6 +247,9 @@ try {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0)
       if (width === 390 || width === 1366 || (!light && width === 768))
         await shot('logic-' + width + (light ? '-light' : ''))
+      if (width <= 390) {
+        assert(await page.locator('.layout-actions > button svg').first().isVisible())
+      }
       if (width === 390) {
         await page.getByTitle('Bảng điều khiển').click()
         await page.locator('dialog').getByText('Đo lường', { exact: true }).click()

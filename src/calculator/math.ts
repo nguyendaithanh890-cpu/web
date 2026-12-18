@@ -2,21 +2,37 @@ export function positive(n: number) {
   if (!Number.isFinite(n) || n <= 0) throw Error('Nhập giá trị dương, hữu hạn cho tất cả các ô.')
   return n
 }
+export function quantity(text: string, factor: number) {
+  const value = text.trim()
+  if (!/^[+]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?$/.test(value))
+    throw Error('Nhập số dương, dùng dấu phẩy hoặc dấu chấm thập phân.')
+  return positive(Number(value.replace(',', '.')) * positive(factor))
+}
 export function series(numbers: number[]) {
   return positive(numbers.map(positive).reduce((a, b) => a + b, 0))
 }
 export function parallel(numbers: number[]) {
-  return positive(1 / series(numbers.map((n) => 1 / positive(n))))
+  const min = positive(numbers.reduce((m, n) => Math.min(m, positive(n)), Infinity))
+  return positive(min / series(numbers.map((n) => min / n).filter(Boolean)))
 }
 export function divider(v: number, r1: number, r2: number) {
-  return positive(positive(v) * (positive(r2) / series([r1, r2])))
+  positive(v)
+  const max = Math.max(positive(r1), positive(r2))
+  const ratio = r2 / max
+  const divisor = r1 / max + ratio
+  if (ratio >= 1e-300) return positive(v * (ratio / divisor))
+  // Avoid rounding a subnormal tap ratio to zero before scaling the voltage.
+  const scaled = v / max
+  return positive((Number.isFinite(scaled) ? scaled * r2 : (v * r2) / max) / divisor)
 }
 export function led(v: number, vf: number, i: number) {
   if (positive(v) <= positive(vf)) throw Error('Điện áp nguồn phải lớn hơn điện áp thuận LED.')
   return positive((v - vf) / positive(i))
 }
 export function rc(r: number, c: number) {
-  return positive(1 / (2 * Math.PI * positive(r) * positive(c)))
+  const tau = positive(r) * positive(c)
+  const factor = 1 / (2 * Math.PI)
+  return positive(Number.isFinite(tau) ? factor / tau : factor / r / c)
 }
 export function ohm(target: 'V' | 'I' | 'R', a: number, b: number) {
   positive(a)
@@ -88,7 +104,9 @@ export function resistor(code: number[]) {
   }
 }
 export function format(n: number, unit: string) {
+  if (!Number.isFinite(n)) return '—'
   const powers = ['p', 'n', 'µ', 'm', '', 'k', 'M', 'G', 'T']
-  const idx = Math.max(-4, Math.min(4, Math.floor(Math.log10(Math.abs(n) || 1) / 3)))
+  let idx = Math.max(-4, Math.min(4, Math.floor(Math.log10(Math.abs(n) || 1) / 3)))
+  if (idx < 4 && Math.abs(Number((n / 10 ** (3 * idx)).toPrecision(6))) >= 1000) idx++
   return Number((n / 10 ** (3 * idx)).toPrecision(6)) + ' ' + powers[idx + 4] + unit
 }

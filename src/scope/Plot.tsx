@@ -99,7 +99,7 @@ export function Plot({ channels, running, time, cursors, points, move, active, c
         ctx.beginPath()
         const cycles = c.frequency * time * cols
         // More than one cycle per two CSS pixels cannot be resolved. Draw the envelope instead of aliased waves.
-        if (cycles > width / 2) {
+        if (cycles > width / 2 && c.amplitude > 0) {
           ctx.fillStyle = stroke
           ctx.globalAlpha = 0.55
           ctx.fillRect(
@@ -111,7 +111,8 @@ export function Plot({ channels, running, time, cursors, points, move, active, c
           ctx.globalAlpha = 1
           return
         }
-        const n = Math.ceil(Math.max(width * 2, cycles * (c.shape === 'PWM' ? 110 : 16)))
+        const n =
+          c.amplitude === 0 ? 1 : Math.ceil(Math.max(width * 2, cycles * (c.shape === 'PWM' ? 110 : 16)))
         for (let j = 0; j <= n; j++) {
           const t = (j / n - 0.5) * cols * time + elapsed.current
           const y = top + height / 2 - (sample(c, t) * dy) / c.scale

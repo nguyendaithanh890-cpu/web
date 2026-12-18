@@ -32,11 +32,17 @@ export function sample(c: Channel, time: number) {
   return c.offset + c.amplitude * value
 }
 export function metrics({ amplitude: a, offset: b, shape, duty, frequency }: Channel) {
-  const factor = shape === 'Sin' ? 1 / 2 : shape === 'Tam giác' ? 1 / 3 : 1
-  const mean = shape === 'PWM' ? (2 * duty) / 100 - 1 : 0
+  const p = duty / 100
+  const dc = shape === 'PWM' ? b + a * (2 * p - 1) : b
+  const ac =
+    shape === 'PWM'
+      ? 2 * a * Math.sqrt(p * (1 - p))
+      : a / Math.sqrt(shape === 'Sin' ? 2 : shape === 'Tam giác' ? 3 : 1)
   return {
-    vpp: 2 * a,
-    rms: Math.sqrt(b * b + factor * a * a + 2 * b * a * mean),
+    vpp: shape === 'PWM' && (p === 0 || p === 1) ? 0 : 2 * a,
+    dc,
+    ac,
+    rms: Math.hypot(dc, ac),
     frequency,
     period: 1 / frequency,
   }

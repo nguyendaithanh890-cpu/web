@@ -21,11 +21,18 @@ export class SerialLink {
   private writing?: Promise<void>
   private closing?: Promise<void>
   private open = false
+  private opening?: Promise<void>
   constructor(private port: Port) {}
   async connect(options: PortOptions) {
-    check(!this.open && !this.closing, 'Cổng đã mở.')
-    await this.port.open(options)
-    this.open = true
+    check(!this.open && !this.opening && !this.closing, 'Cổng đang mở hoặc đã đóng.')
+    check(Number.isSafeInteger(options.baudRate) && options.baudRate > 0, 'Baud không hợp lệ.')
+    try {
+      this.opening = this.port.open(options)
+      await this.opening
+      this.open = true
+    } finally {
+      this.opening = undefined
+    }
   }
   async read(receive: (bytes: Uint8Array) => void) {
     check(this.open && !this.reader && this.port.readable, 'Không có luồng đọc.')
@@ -60,6 +67,7 @@ export class SerialLink {
   close() {
     if (!this.closing)
       this.closing = Promise.resolve().then(async () => {
+        await this.opening?.catch(() => {})
         if (!this.open) return
         await this.reader?.cancel().catch(() => {})
         await this.writing?.catch(() => {})

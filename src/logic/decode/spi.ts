@@ -57,6 +57,7 @@ export function spi(s: Uint8Array, rate: number, c: Config['spi'], invert = 0) {
     if (c.miso >= 0) miso = add(miso, c.miso)
     if (++bits === c.bits) flush()
   }
+  if (words.length === maxWords) return words
   if (bits) flush('Thiếu bit')
   else if (active && c.cs !== -1 && words.at(-1)?.transaction === transaction) {
     const lastWord = words.at(-1)!

@@ -19,7 +19,7 @@ main:has(.analyzer) {
   font-size: 13px;
 }
 .analyzer .panel {
-  border-radius: 11px;
+  border-radius: var(--surface-radius);
 }
 .analyzer .title-row button {
   height: 38px;
@@ -51,8 +51,8 @@ main:has(.analyzer) {
 }
 .analyzer-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(266px, 20vw, 340px);
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr) var(--ins-width, clamp(266px, 20vw, 340px));
+  gap: 12px;
 }
 .analyzer-body.no-panel {
   grid-template-columns: 1fr;
@@ -84,7 +84,7 @@ main:has(.analyzer) {
 .ins-body {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   padding: 15px;
 }
 .ins-body label {
@@ -262,7 +262,7 @@ main:has(.analyzer) {
   resize: vertical;
   height: 260px;
   min-height: 195px;
-  max-height: 80vh;
+  max-height: 80dvh;
 }
 .output > div:first-child {
   padding: 10px 15px;
@@ -472,7 +472,7 @@ main:has(.analyzer) {
   }
 }
 @media (max-width: 400px) {
-  .analyzer .title-row button:not(.bare) svg,
+  .analyzer .title-row > div > button:not(.bare) svg,
   .ins-toggle span {
     display: none;
   }
@@ -546,5 +546,15 @@ main:has(.analyzer) {
   }
   .wavebar > div {
     gap: 5px;
+  }
+}
+.mobile-origin {
+  display: none;
+}
+@media (max-width: 620px) {
+  .mobile-origin {
+    display: inline;
+    color: var(--cyan);
+    font-size: 12px;
   }
 }

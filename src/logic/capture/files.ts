@@ -17,13 +17,15 @@ export const defaults = {
 export type Options = typeof defaults
 export function raw(bytes: Uint8Array, name: string, o: Options) {
   capacity(bytes.length, o.rate, o.limit)
-  if (o.reverse)
+  if (o.reverse) {
+    bytes = bytes.slice()
     for (let i = 0; i < bytes.length; i++) {
       let b = bytes[i]
       b = ((b & 85) << 1) | ((b >> 1) & 85)
       b = ((b & 51) << 2) | ((b >> 2) & 51)
       bytes[i] = (b << 4) | (b >> 4)
     }
+  }
   return capture(bytes, o.rate, name, 'IMPORTED_FILE')
 }
 export function csv(text: string, name: string, o: Options) {
@@ -96,7 +98,12 @@ export function csv(text: string, name: string, o: Options) {
           map.every((i) => ids.includes(i)),
         'Chọn 1–8 cột kênh khác nhau, đánh số từ 1.',
       )
-      names = map.map((i, j) => (header ? row[i] : labels[j] || 'CH' + j))
+      const native = index === 0 && row[1] === 'time_s'
+      names = map.map((i, j) => {
+        if (!header) return labels[j] || 'CH' + j
+        const prefix = 'D' + (i - 2) + ' '
+        return native && row[i].startsWith(prefix) ? row[i].slice(prefix.length) : row[i]
+      })
       check(
         names.every((n) => n.length <= 128),
         'Tên kênh quá dài.',

@@ -18,10 +18,12 @@ type Props = {
   hit: number
   row: number
 }
+const emptyWords: Word[] = []
+const overview = { view: { start: 0, span: 1 }, a: 0, b: 0, markers: [] }
 function useDraw(
   ref: RefObject<HTMLCanvasElement | null>,
   r: Capture,
-  s: Settings,
+  s: Pick<Settings, 'view' | 'a' | 'b' | 'markers'>,
   levels: Levels,
   row: number,
   words: Word[],
@@ -79,6 +81,11 @@ export function Waveform({ r, s, patch, channel, edit, levels, words, hit, row }
     mini = useRef<HTMLCanvasElement>(null)
   const [snap, toggle] = useState(false)
   const points = useRef(new Map<number, number>())
+  const press = useRef<number | undefined>(undefined)
+  function cancelPress() {
+    window.clearTimeout(press.current)
+  }
+  useEffect(() => cancelPress, [])
   const gesture = useRef<'a' | 'b' | 'pan'>('pan')
   const { view: v, a, b } = s,
     n = r.data.length
@@ -86,7 +93,7 @@ export function Waveform({ r, s, patch, channel, edit, levels, words, hit, row }
   const lines = r.lines.filter((c) => c.enabled)
   const h = pad + row * lines.length
   useDraw(ref, r, s, levels, row, words, hit)
-  useDraw(mini, r, s, levels, row, words, hit, true)
+  useDraw(mini, r, overview, levels, row, emptyWords, -1, true)
   function move(start: number, span = v.span) {
     patch({ view: viewport(n, start, span) })
   }
@@ -99,7 +106,9 @@ export function Waveform({ r, s, patch, channel, edit, levels, words, hit, row }
     function wheel(e: WheelEvent) {
       e.preventDefault()
       const x = (e.clientX - el.getBoundingClientRect().left) / el.clientWidth
-      const span = Math.max(1, Math.min(n, v.span * Math.exp(Math.sign(e.deltaY) * 0.24)))
+      const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientHeight : 1)
+      const step = Math.max(-0.35, Math.min(0.35, delta * (e.ctrlKey ? 0.014 : 0.005)))
+      const span = Math.max(1, Math.min(n, Math.round(v.span * Math.exp(step))))
       patch({
         view: viewport(n, v.start + (v.span - span) * x + (e.deltaX * v.span) / el.clientWidth, span),
       })
@@ -119,6 +128,15 @@ export function Waveform({ r, s, patch, channel, edit, levels, words, hit, row }
       <div className="wavebar">
         <div className="record-name">
           <strong>{r.name}</strong>
+          <span className="mobile-origin">
+            {r.replay
+              ? 'Phát lại'
+              : r.source === 'SIMULATION'
+                ? 'Mô phỏng'
+                : r.source === 'WEB_SERIAL'
+                  ? 'Serial'
+                  : 'Tệp'}
+          </span>
           <small>
             {format(r.rate, 'Hz')} · {seconds(n / r.rate)} {r.incomplete ? '· Chưa đủ mẫu' : ''}
           </small>
@@ -162,19 +180,36 @@ export function Waveform({ r, s, patch, channel, edit, levels, words, hit, row }
           ))}
         </div>
         <canvas
+          tabIndex={0}
           aria-label="Dạng sóng số"
+          aria-keyshortcuts="ArrowLeft ArrowRight + - Home"
+          onKeyDown={(e) => {
+            if (e.key === 'Home') move(0, n)
+            else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
+              move(v.start + (e.key === 'ArrowLeft' ? -1 : 1) * Math.max(1, v.span / 10))
+            else if (e.key === '+' || e.key === '=') zoom(0.5)
+            else if (e.key === '-') zoom(2)
+            else return
+            e.preventDefault()
+          }}
           data-start={v.start}
           data-span={v.span}
           style={{ height: h }}
           ref={ref}
           onContextMenu={(e) => {
             e.preventDefault()
+            cancelPress()
             const i = Math.floor((e.clientY - e.currentTarget.getBoundingClientRect().top - pad) / row)
             if (lines[i]) edit(lines[i].index)
           }}
           onPointerDown={(e) => {
             if (e.button !== 0) return
             const x = xy(e)
+            cancelPress()
+            if (e.pointerType === 'touch' && !points.current.size) {
+              const i = Math.floor((e.clientY - e.currentTarget.getBoundingClientRect().top - pad) / row)
+              if (lines[i]) press.current = window.setTimeout(() => edit(lines[i].index), 520)
+            }
             points.current.set(e.pointerId, x)
             e.currentTarget.setPointerCapture(e.pointerId)
             const da = Math.abs(x - (a - v.start) / v.span),
@@ -191,6 +226,7 @@ export function Waveform({ r, s, patch, channel, edit, levels, words, hit, row }
             if (gesture.current !== 'pan') cursor(gesture.current, sample(x))
           }}
           onPointerMove={(e) => {
+            cancelPress()
             const old = points.current.get(e.pointerId)
             if (old === undefined) return
             const x = xy(e)
@@ -202,6 +238,7 @@ export function Waveform({ r, s, patch, channel, edit, levels, words, hit, row }
             else cursor(gesture.current, sample(x))
           }}
           onLostPointerCapture={(e) => {
+            cancelPress()
             points.current.delete(e.pointerId)
             gesture.current = 'pan'
           }}

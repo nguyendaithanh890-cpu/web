@@ -81,6 +81,27 @@ export function matches(s: Uint8Array, t: Trigger, page = 0, invert = 0) {
   const hit = detector(t),
     items: number[] = []
   let count = 0
+  if (t.kind === 'off') return { count, items }
+  if (t.kind === 'manual') {
+    count = Number(t.manual < s.length)
+    if (count && !page) items.push(t.manual)
+    return { count, items }
+  }
+  // Edge search can skip holdoff samples. The first eligible edge still
+  // compares with its actual predecessor, including across skipped ranges.
+  if (t.kind === 'rise' || t.kind === 'fall' || t.kind === 'edge') {
+    const mask = 1 << t.ch,
+      either = t.kind === 'edge'
+    const target = (t.kind === 'rise' ? mask : 0) ^ (invert & mask)
+    const start = page * pageSize
+    for (let i = 1; i < s.length; i++) {
+      if (!((s[i] ^ s[i - 1]) & mask) || (!either && (s[i] & mask) !== target)) continue
+      if (count >= start && items.length < pageSize) items.push(i)
+      count++
+      i += t.holdoff
+    }
+    return { count, items }
+  }
   for (let i = 0; i < s.length; i++)
     if (hit(s[i] ^ invert, i)) {
       if (count >= page * pageSize && items.length < pageSize) items.push(i)

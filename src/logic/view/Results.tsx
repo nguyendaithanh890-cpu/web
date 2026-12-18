@@ -159,7 +159,7 @@ export function Results({
                       w.direction || '—'
                     )}
                   </td>
-                  <td className="danger">{w.error || '—'}</td>
+                  <td className={w.error ? 'danger' : 'muted'}>{w.error ? '! ' + w.error : '—'}</td>
                   <td>{w.at}</td>
                   <td>{w.end}</td>
                   <td>{seconds((w.end - w.at) / r.rate)}</td>
@@ -325,7 +325,11 @@ export function Export({
       <button onClick={() => file('session.json', () => serialize(session, true))}>
         Phiên JSON · ≤ 100.000 mẫu
       </button>
-      {msg && <p className="danger">{msg}</p>}
+      {msg && (
+        <p role="alert" className="danger">
+          {msg}
+        </p>
+      )}
     </Modal>
   )
 }

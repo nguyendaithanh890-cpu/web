@@ -9,12 +9,11 @@ import {
   type Project,
   low,
   validPart,
-  importParts,
-  exportParts,
   money,
   projectParts,
   total,
 } from './data'
+import { importParts, exportParts } from './csv'
 import Papa from 'papaparse'
 
 type Props = Store & { project?: string; bom: boolean; fav: Favorite }
@@ -26,6 +25,9 @@ function Editor({ item, close, store }: { item: Part; close: () => void; store: 
   return (
     <Modal title={item.id ? 'Sửa linh kiện' : 'Thêm linh kiện'} close={close}>
       <form
+        onInput={(e) => {
+          e.currentTarget.dataset.dirty = '1'
+        }}
         className="grid gap-4"
         onSubmit={(e) => {
           e.preventDefault()
@@ -113,8 +115,13 @@ function Stock({ lab, save, fav }: Props) {
             e.target.value = ''
             busy(true)
             try {
-              const added = importParts(await f.text(), parts)
-              save({ parts: [...added, ...parts] })
+              if (f.size > 8 * 1024 * 1024) throw Error('CSV kho tối đa 8 MiB.')
+              const text = await f.text()
+              let added: Part[] = []
+              save((current) => {
+                added = importParts(text, current.parts)
+                return { parts: [...added, ...current.parts] }
+              })
               notify('Đã nhập ' + added.length + ' linh kiện.')
               search('')
               select('all')
@@ -442,6 +449,9 @@ function Projects({ lab, save, project, fav }: Props) {
       {(create || dialog === 'rename') && (
         <Modal title={create ? 'Tạo dự án' : 'Đổi tên dự án'} close={close}>
           <form
+            onInput={(e) => {
+              e.currentTarget.dataset.dirty = '1'
+            }}
             className="grid gap-4"
             onSubmit={(e) => {
               e.preventDefault()
@@ -457,6 +467,7 @@ function Projects({ lab, save, project, fav }: Props) {
                 return warn('Tên dự án đã tồn tại.')
               warn('')
               const p = create ? { id: newId(), items: {}, updated: 0, name } : { ...current, name }
+              delete e.currentTarget.dataset.dirty
               patch(p)
               show('')
               location.hash = 'bom/' + p.id
