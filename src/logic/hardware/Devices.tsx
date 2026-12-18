@@ -300,6 +300,7 @@ export function Devices({
                     return
                   }
                   try {
+                    check(opts.dataBits === 8, 'Gói XAX cần cổng 8 bit dữ liệu.')
                     check(
                       (method === 'Giây' || (Number.isSafeInteger(count) && count <= limit * 1048576)) &&
                         count > 0 &&

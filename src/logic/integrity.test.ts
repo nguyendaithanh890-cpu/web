@@ -305,3 +305,33 @@ it('batch trigger equals streaming detector for both polarities, inversion and h
           })
       }
 })
+
+it('draw preserves a single-pixel pulse and inserts no edges into a quiet zoom', async () => {
+  const { draw, pad } = await import('./view/render')
+  const s = new Uint8Array(240000)
+  s[65535] = 1
+  const r = capture(s, 24e6, 'pulse', 'IMPORTED_FILE', [], 1)
+  const index = buildIndex(s)
+  const calls: number[][] = [],
+    path: number[][] = []
+  const ctx = {
+    fillRect: (...v: number[]) => calls.push(v),
+    lineTo: (...v: number[]) => path.push(v),
+    moveTo() {},
+    stroke() {},
+    beginPath() {},
+    fillText() {},
+  } as unknown as CanvasRenderingContext2D
+  const paint = (start: number, span: number) =>
+    draw(ctx, 1000, r, { start, span }, index, 40, [], -1, -1, -1, [], false)
+  const before = measure(s, r.rate, 0)
+  paint(0, s.length)
+  expect(calls.some(([x, y, w, h]) => x === 273 && y > pad && w === 1 && h > 20)).toBe(true)
+  paint(5000, 100)
+  expect(new Set(path.map((p) => p[1])).size).toBe(1)
+  path.length = 0
+  paint(65530, 10)
+  expect(path.map((a) => a[0])).toEqual([500, 500, 600, 600, 1000])
+  expect(measure(s, r.rate, 0)).toEqual(before)
+  expect(s.reduce((a, b) => a + b, 0)).toBe(1)
+})

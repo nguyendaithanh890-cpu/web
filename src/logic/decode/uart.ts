@@ -22,10 +22,12 @@ export function uart(s: Uint8Array, rate: number, c: Config['uart'], invert = 0)
     ['RX', c.rx],
   ] as const) {
     if (pin < 0) continue
-    const bit = (i: number) => (((s[i] ^ invert) >> pin) & 1) ^ Number(c.invert)
+    const mask = 1 << pin
+    const low = (invert & mask) ^ (c.invert ? mask : 0)
+    const bit = (i: number) => Number((s[i] & mask) !== low)
     let emitted = 0
     for (let at = 1; at < s.length && emitted < maxWords; at++) {
-      if (!bit(at - 1) || bit(at)) continue
+      if ((s[at] & mask) !== low || (s[at - 1] & mask) === low) continue
       // All centers refer to this start edge, even at fractional samples per bit.
       const pos = (b: number) => at + Math.floor(b * spb)
       if (pos(0.5) < s.length && bit(pos(0.5))) continue

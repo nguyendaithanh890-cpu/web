@@ -77,3 +77,37 @@ it('serial port releases reader after unplug, no automatic writes', async () => 
   await Promise.all([link.close(), link.close()])
   expect([port.readable.locked, closes, writes]).toEqual([false, 1, 0])
 })
+
+it('refuses a second concurrent port open and closes exactly once on cancel', async () => {
+  let opens = 0,
+    closes = 0
+  const port = {
+    async open() {
+      opens++
+    },
+    async close() {
+      closes++
+    },
+    readable: null,
+    writable: null,
+  }
+  const link = new SerialLink(port)
+  const opts = { baudRate: 115200, dataBits: 8, stopBits: 1, parity: 'none', flowControl: 'none' }
+  const outcomes = await Promise.allSettled([link.connect(opts), link.connect(opts)])
+  expect(outcomes.map((x) => x.status)).toEqual(['fulfilled', 'rejected'])
+  await link.close()
+  expect([opens, closes]).toEqual([1, 1])
+})
+it('never opens a device with no confirmed USB capabilities', async () => {
+  const transport = new FakeTransport()
+  transport.rates = () => []
+  let opened = false
+  transport.open = async () => {
+    opened = true
+  }
+  const dev = new UsbAdapter(transport)
+  await dev.requestDevice()
+  await expect(dev.connect()).rejects.toThrow('descriptor')
+  expect(opened).toBe(false)
+  await dev.dispose()
+})
