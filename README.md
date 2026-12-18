@@ -1,6 +1,6 @@
 # web — XAX Electronics Lab
 
-Phòng thí nghiệm điện tử M02 chạy trong trình duyệt. React, TypeScript, Vite, Tailwind CSS, Motion, Canvas 2D và IndexedDB. Không cần API hay tài khoản.
+Phòng thí nghiệm điện tử M02.5 chạy trong trình duyệt. React, TypeScript, Vite, Tailwind CSS, Motion, Canvas 2D và IndexedDB. Không cần API hay tài khoản.
 
 ## Chạy cục bộ
 
@@ -36,7 +36,7 @@ Nếu đã có Chromium hệ thống, có thể bỏ qua bước tải trình du
 CHROMIUM_PATH=/usr/bin/chromium SCREENSHOTS=playwright-report npm run test:browser
 ```
 
-Bộ kiểm tra tự build, phục vụ bản dựng dưới `/web/` trên các cổng 4183 và 4187 và tạo ngữ cảnh trình duyệt riêng. Biến tùy chọn `SCREENSHOTS` chọn nơi ghi ảnh PNG. Các bài kiểm tra gồm thao tác đo, tính toán, giải mã, kho, BOM, IndexedDB, tải lại offline và kiểm tra tràn trang ở 6 kích thước cho M01 và 8 kích thước với 2 giao diện cho Logic Analyzer.
+Bộ kiểm tra tự build, phục vụ bản dựng dưới `/web/` trên các cổng 4183, 4187 và 4198, tạo ngữ cảnh trình duyệt riêng. Biến tùy chọn `SCREENSHOTS` chọn nơi ghi ảnh PNG. Các bài kiểm tra gồm thao tác đo, tính toán, giải mã, kho, BOM, IndexedDB, tải lại offline và kiểm tra tràn trang ở 6 kích thước cho M01 và 8 kích thước với 2 giao diện cho Logic Analyzer.
 
 Chạy `npm run benchmark` để ghi lại 42 phép đo trong `docs/m02/benchmark.csv`. Xem [cách chạy với dữ liệu sigrok độc lập](docs/m02/TEST_REPORT.md), [kết quả đo hiệu năng](docs/m02/BENCHMARKS.md) và [giới hạn](docs/m02/KNOWN_LIMITATIONS.md).
 
@@ -52,11 +52,17 @@ Chạy `npm run benchmark` để ghi lại 42 phép đo trong `docs/m02/benchmar
 
 Mở bản production qua HTTPS hoặc localhost khi có mạng lần đầu để service worker lưu ứng dụng. Sau khi tải xong, có thể cài PWA bằng trình duyệt hỗ trợ hoặc mở lại cùng địa chỉ khi mất mạng. Bản dev không đăng ký service worker.
 
-IndexedDB giữ kho, dự án, yêu thích và tùy chọn giao diện trong cùng hồ sơ trình duyệt và cùng origin. Không đồng bộ giữa thiết bị. Dùng một tab khi sửa kho hoặc BOM và xuất CSV trước khi xóa dữ liệu trang. Lưu phiên logic trước khi chuyển trang và xuất .xax để sao lưu. Cấu hình máy hiện sóng chỉ giữ trong lần mở công cụ.
+IndexedDB giữ kho, dự án, yêu thích và tùy chọn giao diện trong cùng hồ sơ trình duyệt và cùng origin. Không đồng bộ giữa thiết bị. Khi một tab khác vừa ghi dữ liệu, ứng dụng chặn ghi đè và báo lỗi. Hãy xuất dữ liệu cần giữ trước khi tải lại tab cũ. localStorage lưu bố cục và lựa chọn kênh hiển thị cho mô phỏng. Bản ghi nhập từ tệp dùng cấu hình của tệp.
 
-Máy hiện sóng dùng tín hiệu mô phỏng và hiển thị chuyển động chậm. Vpp và Vrms là giá trị lý thuyết trên một chu kỳ đầy đủ, gồm độ lệch DC. Khi chu kỳ hẹp hơn hai điểm ảnh, đồ thị tô dải biên độ. Hãy giảm Time/div để xem chi tiết.
+Đổi công cụ trong cùng tab giữ lại bản ghi logic gần nhất, nội dung máy tính và thông số máy hiện sóng trong RAM. Để giữ qua lần tải lại hoặc đóng tab, lưu phiên logic và xuất .xax để sao lưu. Tại hai công cụ có đồ thị, nút Bố cục làm việc chỉnh độ rộng bảng bên trên desktop và khôi phục bố cục. Nút Toàn màn hình ẩn thanh điều hướng, Esc để thoát.
+
+Máy hiện sóng dùng tín hiệu mô phỏng và hiển thị chuyển động chậm. Biên độ là biên độ đỉnh, Vpp là độ chênh hai đỉnh. Vrms tính cả DC, RMS AC loại thành phần trung bình. Các giá trị này là lý thuyết cho một chu kỳ đầy đủ. Khi chu kỳ hẹp hơn hai điểm ảnh, đồ thị tô dải biên độ. Hãy giảm Time/div để xem chi tiết.
 
 Trong Phân tích logic, **Thiết bị** chỉ yêu cầu quyền khi bạn chọn. [Web Serial](docs/hardware/WEB_SERIAL.md) hỗ trợ terminal và gói [XAX v1](docs/protocols/XAX_SERIAL_CAPTURE_V1.md) từ thiết bị tương thích trên HTTPS hoặc localhost. [WebUSB](docs/hardware/WEBUSB.md) chỉ đọc thông tin nhận diện. Chưa xác minh ESP32 hoặc máy phân tích USB thật. Xem [tương thích phần cứng](docs/hardware/LOGIC_ANALYZER_COMPATIBILITY.md) và [kế hoạch thử thiết bị](docs/hardware/HARDWARE_TEST_PLAN.md).
+
+## Kiểm định M02.5
+
+Sau khi build, chạy `npm run test:stability` để kiểm tra phiên sử dụng lặp lại trên Chromium. Chạy riêng `PROFILE=/tmp/xax-profile.json npm run profile` để đo 9 kích thước tới 100 triệu mẫu khi có đủ RAM. Có thể đặt CHROMIUM_PATH cho cả hai lệnh. Xem [báo cáo](docs/m02.5/FINAL_REPORT.md), [kiểm thử và nâng cấp ngoại tuyến](docs/m02.5/TEST_REPORT.md) và [giới hạn](docs/m02.5/KNOWN_LIMITATIONS.md). Workflow XAX quality kiểm tra PR. Benchmark chuyên sâu chạy thủ công.
 
 ## GitHub Pages
 
